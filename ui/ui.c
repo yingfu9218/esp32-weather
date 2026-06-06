@@ -1,0 +1,46 @@
+#include "ui.h"
+
+#include <stdint.h>
+
+#include "pages/ui_page10_netinfo.h"
+#include "pages/ui_page1_menu.h"
+#include "pages/ui_page2_clock.h"
+#include "pages/ui_page3_forecast.h"
+#include "pages/ui_page4_claude.h"
+#include "pages/ui_page5_settings.h"
+#include "pages/ui_page6_wifi.h"
+#include "pages/ui_page7_wifi_pw.h"
+#include "pages/ui_page8_brightness.h"
+#include "pages/ui_page9_host.h"
+
+static lv_obj_t *s_screen[11];
+static const int s_parent[11] = {0, 0, 1, 1, 1, 1, 5, 6, 5, 1, 5};
+
+lv_obj_t *ui_screen_get(int page) {
+    if (page < 1 || page > 10 || !s_screen[page]) return s_screen[1];
+    return s_screen[page];
+}
+
+void ui_nav_to(int page) {
+    lv_obj_t *screen = ui_screen_get(page);
+    if (screen) lv_screen_load(screen);
+}
+
+void ui_back_cb(lv_event_t *e) {
+    int cur = (int)(intptr_t)lv_event_get_user_data(e);
+    ui_nav_to(s_parent[cur] ? s_parent[cur] : 1);
+}
+
+void ui_init(void) {
+    if (s_screen[1]) return;
+    s_screen[1] = ui_page1_menu_create();
+    s_screen[2] = ui_page2_clock_create();
+    s_screen[3] = ui_page3_forecast_create();
+    s_screen[4] = ui_page4_claude_create();
+    s_screen[5] = ui_page5_settings_create();
+    s_screen[6] = ui_page6_wifi_create();
+    s_screen[7] = ui_page7_wifi_pw_create();
+    s_screen[8] = ui_page8_brightness_create();
+    s_screen[9] = ui_page9_host_create();
+    s_screen[10] = ui_page10_netinfo_create();
+}

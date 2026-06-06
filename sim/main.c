@@ -1,4 +1,5 @@
 #include "lvgl.h"
+#include "ui/ui.h"
 #include <SDL2/SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,16 +27,20 @@ int main(int argc, char **argv) {
     lv_tick_set_cb((lv_tick_get_cb_t)SDL_GetTicks);
     lv_sdl_window_create(480, 320);
     lv_sdl_mouse_create();
-    lv_obj_set_style_bg_color(lv_screen_active(), lv_color_hex(0x010814), 0);
+    ui_init();
 
     if (argc >= 4 && strcmp(argv[1], "--shoot") == 0) {
+        int page = atoi(argv[2]);
         const char *out = argv[3];
-        lv_obj_t *scr = lv_screen_active();
+        lv_obj_t *scr = ui_screen_get(page);
+        lv_screen_load(scr);
         lv_timer_handler();                 /* render a frame */
         lv_draw_buf_t *snap = lv_snapshot_take(scr, LV_COLOR_FORMAT_RGB888);
         if (snap) { write_ppm(out, snap); lv_draw_buf_destroy(snap); }
         return snap ? 0 : 1;
     }
+
+    lv_screen_load(ui_screen_get(1));
 
     while (1) {
         uint32_t idle = lv_timer_handler();

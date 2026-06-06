@@ -38,7 +38,7 @@ typedef struct {
 void ui_forecast_update(forecast_data_t *d);
 
 typedef struct {
-    char update_time[16];
+    char update_time[32];
     char daily_label[32];
     char daily_cost[24];
     int daily_pct;
@@ -92,7 +92,7 @@ typedef struct {
     char disk_sub[24];
     char up_speed[16];
     char down_speed[16];
-    char uptime[32];
+    char uptime[64];
 } host_monitor_t;
 void ui_host_update(host_monitor_t *d);
 
