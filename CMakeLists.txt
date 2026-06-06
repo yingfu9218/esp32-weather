@@ -5,7 +5,8 @@ set(CMAKE_C_STANDARD 11)
 include(FetchContent)
 FetchContent_Declare(lvgl
   GIT_REPOSITORY https://github.com/lvgl/lvgl.git
-  GIT_TAG release/v9.3)
+  GIT_TAG release/v9.3
+  GIT_SHALLOW TRUE)   # shallow clone: only the tip of release/v9.3 (much less to download)
 FetchContent_MakeAvailable(lvgl)
 
 target_include_directories(lvgl PUBLIC ${CMAKE_SOURCE_DIR})
