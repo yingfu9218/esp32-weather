@@ -11,11 +11,25 @@
 
 static lv_obj_t *sld, *l_pct, *sw;
 
-void ui_brightness_update(brightness_t *d) {
+static void brightness_label_set(int level) {
     char b[8];
-    lv_slider_set_value(sld, d->level, LV_ANIM_OFF);
-    snprintf(b, sizeof b, "%d%%", d->level);
+    if (level < 5) level = 5;
+    if (level > 100) level = 100;
+    snprintf(b, sizeof b, "%d%%", level);
     lv_label_set_text(l_pct, b);
+}
+
+static void brightness_slider_cb(lv_event_t *e) {
+    (void)e;
+    brightness_label_set((int)lv_slider_get_value(sld));
+}
+
+void ui_brightness_update(brightness_t *d) {
+    int level = d->level;
+    if (level < 5) level = 5;
+    if (level > 100) level = 100;
+    lv_slider_set_value(sld, level, LV_ANIM_OFF);
+    brightness_label_set(level);
     if (d->auto_brightness) lv_obj_add_state(sw, LV_STATE_CHECKED);
     else lv_obj_remove_state(sw, LV_STATE_CHECKED);
 }
@@ -32,12 +46,13 @@ lv_obj_t *ui_page8_brightness_create(void) {
     sld = lv_slider_create(s);
     lv_obj_set_pos(sld, 82, 121);
     lv_obj_set_size(sld, 260, 8);
-    lv_slider_set_range(sld, 0, 100);
+    lv_slider_set_range(sld, 5, 100);
     lv_obj_set_style_bg_color(sld, lv_color_hex(0x1D3D5D), LV_PART_MAIN);
     lv_obj_set_style_bg_color(sld, lv_color_hex(0x3C9DF0), LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(sld, lv_color_hex(0xF7F9FF), LV_PART_KNOB);
     lv_obj_set_style_pad_all(sld, 7, LV_PART_KNOB);
     l_pct = ui_label(s, "", 418, 96, 50, &font_ui_16_500, C_TXT, LV_TEXT_ALIGN_LEFT);
+    lv_obj_add_event_cb(sld, brightness_slider_cb, LV_EVENT_VALUE_CHANGED, NULL);
     ui_label(s, "自动亮度", 42, 186, 120, &font_ui_16_600, C_TXT, LV_TEXT_ALIGN_LEFT);
     ui_label(s, "开启后，将根据环境光自动调节屏幕亮度。", 42, 222, 320, &font_ui_15_500, C_TXT2, LV_TEXT_ALIGN_LEFT);
     sw = lv_switch_create(s);
