@@ -2,3 +2,4 @@ build/
 tools/fonts/
 *.ppm
 .DS_Store
+third_party/

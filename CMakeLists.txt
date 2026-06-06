@@ -3,10 +3,17 @@ project(weather_sim C)
 set(CMAKE_C_STANDARD 11)
 
 include(FetchContent)
-FetchContent_Declare(lvgl
-  GIT_REPOSITORY https://github.com/lvgl/lvgl.git
-  GIT_TAG release/v9.3
-  GIT_SHALLOW TRUE)   # shallow clone: only the tip of release/v9.3 (much less to download)
+# LVGL is vendored locally under third_party/lvgl (extracted from the release/v9.3
+# tarball) to avoid git clone failures on flaky networks. tools/fetch_lvgl.sh
+# (re)populates it. Falls back to a git clone if the vendored copy is absent.
+if(EXISTS ${CMAKE_SOURCE_DIR}/third_party/lvgl/lvgl.h)
+  FetchContent_Declare(lvgl SOURCE_DIR ${CMAKE_SOURCE_DIR}/third_party/lvgl)
+else()
+  FetchContent_Declare(lvgl
+    GIT_REPOSITORY https://github.com/lvgl/lvgl.git
+    GIT_TAG release/v9.3
+    GIT_SHALLOW TRUE)
+endif()
 FetchContent_MakeAvailable(lvgl)
 
 target_include_directories(lvgl PUBLIC ${CMAKE_SOURCE_DIR})
