@@ -43,7 +43,6 @@ lv_obj_t *ui_page2_clock_create(void) {
     overlay(s);
     ui_img(s, &static_page_2, 0, 0);
     ui_img_size(s, &icon_back, 12, 14, 38, 40);
-    ui_img_size(s, &icon_location, 16, 18, 24, 24);
     ui_img_size(s, &icon_wifi_top, 438, 18, 24, 24);
     ui_img_size(s, &icon_drop, 338, 216, 26, 30);
     i_wx = ui_img_size(s, &icon_wx_partly, 322, 40, 88, 61);
