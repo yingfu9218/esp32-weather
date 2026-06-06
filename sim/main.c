@@ -27,6 +27,10 @@ int main(int argc, char **argv) {
     lv_tick_set_cb((lv_tick_get_cb_t)SDL_GetTicks);
     lv_sdl_window_create(480, 320);
     lv_sdl_mouse_create();
+    lv_indev_t *keyboard = lv_sdl_keyboard_create();
+    lv_group_t *input_group = lv_group_create();
+    lv_group_set_default(input_group);
+    lv_indev_set_group(keyboard, input_group);
     ui_init();
 
     if (argc >= 4 && strcmp(argv[1], "--shoot") == 0) {
