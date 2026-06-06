@@ -1,0 +1,5009 @@
+{
+  "version": "2.13",
+  "children": [
+    {
+      "type": "frame",
+      "id": "Q2LNA",
+      "x": 0,
+      "y": 0,
+      "name": "页面1：天气时钟",
+      "clip": true,
+      "width": 480,
+      "height": 320,
+      "fill": {
+        "type": "gradient",
+        "gradientType": "radial",
+        "enabled": true,
+        "rotation": 0,
+        "size": {
+          "width": 1.05,
+          "height": 1.12
+        },
+        "colors": [
+          {
+            "color": "#06192FFF",
+            "position": 0
+          },
+          {
+            "color": "#020914FF",
+            "position": 0.55
+          },
+          {
+            "color": "#000207FF",
+            "position": 1
+          }
+        ],
+        "center": {
+          "y": 0.18
+        }
+      },
+      "cornerRadius": 8,
+      "stroke": "#426182AA",
+      "strokeWidth": 1,
+      "layout": "none",
+      "children": [
+        {
+          "type": "ellipse",
+          "id": "zqE8R",
+          "x": 12,
+          "y": 14,
+          "name": "星空点",
+          "opacity": 0.85,
+          "fill": "#16A7FFFF",
+          "width": 2,
+          "height": 2
+        },
+        {
+          "type": "ellipse",
+          "id": "Dyv1y",
+          "x": 55,
+          "y": 81,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#BFEAFFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "jrOqm",
+          "x": 98,
+          "y": 148,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#BFEAFFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "nmvqB",
+          "x": 141,
+          "y": 215,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#BFEAFFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "D6zwTO",
+          "x": 184,
+          "y": 72,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#16A7FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "i81lF",
+          "x": 227,
+          "y": 139,
+          "name": "星空点",
+          "opacity": 0.85,
+          "fill": "#BFEAFFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "Oofhx",
+          "x": 270,
+          "y": 206,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#BFEAFFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "oMrJD",
+          "x": 313,
+          "y": 63,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#BFEAFFFF",
+          "width": 2,
+          "height": 2
+        },
+        {
+          "type": "ellipse",
+          "id": "HUXKY",
+          "x": 356,
+          "y": 130,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#16A7FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "z3810",
+          "x": 399,
+          "y": 197,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#BFEAFFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "H14PJl",
+          "x": 442,
+          "y": 54,
+          "name": "星空点",
+          "opacity": 0.85,
+          "fill": "#BFEAFFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "t2ktG6",
+          "x": 29,
+          "y": 121,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#BFEAFFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "hxcdg",
+          "x": 72,
+          "y": 188,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#16A7FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "K9P7p",
+          "x": 115,
+          "y": 45,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#BFEAFFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "go6Wx",
+          "x": 158,
+          "y": 112,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#BFEAFFFF",
+          "width": 2,
+          "height": 2
+        },
+        {
+          "type": "ellipse",
+          "id": "I9mPhP",
+          "x": 201,
+          "y": 179,
+          "name": "星空点",
+          "opacity": 0.85,
+          "fill": "#BFEAFFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "m3gvqr",
+          "x": 244,
+          "y": 36,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#16A7FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "U8n82",
+          "x": 287,
+          "y": 103,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#BFEAFFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "lKoRP",
+          "x": 330,
+          "y": 170,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#BFEAFFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "yz6JE",
+          "x": 373,
+          "y": 27,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#BFEAFFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "G4WZjI",
+          "x": 416,
+          "y": 94,
+          "name": "星空点",
+          "opacity": 0.85,
+          "fill": "#16A7FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "axMLn",
+          "x": 459,
+          "y": 161,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#BFEAFFFF",
+          "width": 2,
+          "height": 2
+        },
+        {
+          "type": "ellipse",
+          "id": "Qyupj",
+          "x": 46,
+          "y": 18,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#BFEAFFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "cfoQu",
+          "x": 89,
+          "y": 85,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#BFEAFFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "N9r1j",
+          "x": 132,
+          "y": 152,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#16A7FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "WWXdL",
+          "x": 175,
+          "y": 219,
+          "name": "星空点",
+          "opacity": 0.85,
+          "fill": "#BFEAFFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "dfHvQ",
+          "x": 218,
+          "y": 76,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#BFEAFFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "v6QKZ",
+          "x": 261,
+          "y": 143,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#BFEAFFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "h7724n",
+          "x": 304,
+          "y": 210,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#16A7FFFF",
+          "width": 2,
+          "height": 2
+        },
+        {
+          "type": "ellipse",
+          "id": "luIqE",
+          "x": 347,
+          "y": 67,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#BFEAFFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "P0UsPn",
+          "x": 390,
+          "y": 134,
+          "name": "星空点",
+          "opacity": 0.85,
+          "fill": "#BFEAFFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "GFn5m",
+          "x": 433,
+          "y": 201,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#BFEAFFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "SxPCb",
+          "x": 20,
+          "y": 58,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#16A7FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "kY0dT",
+          "x": 63,
+          "y": 125,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#BFEAFFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "ils5H",
+          "x": 106,
+          "y": 192,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#BFEAFFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "m1gz9E",
+          "x": 149,
+          "y": 49,
+          "name": "星空点",
+          "opacity": 0.85,
+          "fill": "#BFEAFFFF",
+          "width": 2,
+          "height": 2
+        },
+        {
+          "type": "ellipse",
+          "id": "qHXYL",
+          "x": 192,
+          "y": 116,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#16A7FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "v6r1f",
+          "x": 235,
+          "y": 183,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#BFEAFFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "IqMii",
+          "x": 278,
+          "y": 40,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#BFEAFFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "d6dqK2",
+          "x": 321,
+          "y": 107,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#BFEAFFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "U0DZM",
+          "x": 364,
+          "y": 174,
+          "name": "星空点",
+          "opacity": 0.85,
+          "fill": "#16A7FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "oXdO2",
+          "x": 407,
+          "y": 31,
+          "name": "星空点",
+          "opacity": 0.42,
+          "fill": "#BFEAFFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "rectangle",
+          "id": "y5SkS5",
+          "x": 0,
+          "y": 194,
+          "name": "参考地球底图",
+          "fill": {
+            "type": "image",
+            "enabled": true,
+            "url": "earth_horizon_ref_inpaint.png",
+            "mode": "stretch"
+          },
+          "width": 480,
+          "height": 126
+        },
+        {
+          "type": "rectangle",
+          "id": "x3c1y",
+          "x": 0,
+          "y": 142,
+          "name": "地球上方空间过渡",
+          "fill": {
+            "type": "gradient",
+            "gradientType": "radial",
+            "enabled": true,
+            "rotation": 0,
+            "size": {
+              "width": 1.15,
+              "height": 0.86
+            },
+            "colors": [
+              {
+                "color": "#020914EE",
+                "position": 0
+              },
+              {
+                "color": "#020914B0",
+                "position": 0.42
+              },
+              {
+                "color": "#02091444",
+                "position": 0.72
+              },
+              {
+                "color": "#02091400",
+                "position": 1
+              }
+            ],
+            "center": {
+              "y": 0.28
+            }
+          },
+          "width": 480,
+          "height": 108
+        },
+        {
+          "type": "ellipse",
+          "id": "RDQwt",
+          "x": 18,
+          "y": 176,
+          "name": "地球过渡蓝雾",
+          "opacity": 0.55,
+          "fill": {
+            "type": "gradient",
+            "gradientType": "radial",
+            "enabled": true,
+            "rotation": 0,
+            "size": {
+              "width": 1,
+              "height": 0.58
+            },
+            "colors": [
+              {
+                "color": "#1CA8FF2A",
+                "position": 0
+              },
+              {
+                "color": "#0A4B8A12",
+                "position": 0.48
+              },
+              {
+                "color": "#00000000",
+                "position": 1
+              }
+            ],
+            "center": {
+              "y": 0.55
+            }
+          },
+          "width": 444,
+          "height": 84
+        },
+        {
+          "type": "icon",
+          "id": "eJeK2",
+          "x": 16,
+          "y": 18,
+          "name": "定位",
+          "width": 22,
+          "height": 22,
+          "icon": "map-pin",
+          "library": "lucide",
+          "fill": "#FFFFFFFF"
+        },
+        {
+          "type": "text",
+          "id": "c9fK9P",
+          "x": 44,
+          "y": 22,
+          "name": "城市",
+          "fill": "#FFFFFFFF",
+          "content": "深圳市",
+          "fontFamily": "Inter",
+          "fontSize": 18,
+          "fontWeight": "700"
+        },
+        {
+          "type": "icon",
+          "id": "GfVT1",
+          "x": 438,
+          "y": 20,
+          "name": "WiFi",
+          "width": 24,
+          "height": 24,
+          "icon": "wifi",
+          "library": "lucide",
+          "fill": "#FFFFFFFF"
+        },
+        {
+          "type": "text",
+          "id": "oYYFd",
+          "x": 44,
+          "y": 76,
+          "name": "日期",
+          "fill": "#FFFFFFFF",
+          "content": "2025年5月20日",
+          "fontFamily": "Inter",
+          "fontSize": 16,
+          "fontWeight": "500"
+        },
+        {
+          "type": "text",
+          "id": "Jcux0",
+          "x": 178,
+          "y": 76,
+          "name": "星期",
+          "fill": "#FFFFFFFF",
+          "content": "星期二",
+          "fontFamily": "Inter",
+          "fontSize": 16,
+          "fontWeight": "500"
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": 8,
+          "id": "YoKw3",
+          "x": 20,
+          "y": 104,
+          "name": "时间面板",
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": 180,
+            "size": {
+              "height": 1
+            },
+            "colors": [
+              {
+                "color": "#123B68F2",
+                "position": 0
+              },
+              {
+                "color": "#061A2FDD",
+                "position": 1
+              }
+            ]
+          },
+          "width": 280,
+          "height": 92,
+          "stroke": "#5DADEEFF",
+          "strokeWidth": 1
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": 7,
+          "id": "Nkx9v",
+          "x": 22,
+          "y": 106,
+          "name": "时间面板内光",
+          "fill": {
+            "type": "gradient",
+            "gradientType": "radial",
+            "enabled": true,
+            "rotation": 0,
+            "size": {
+              "width": 0.75,
+              "height": 0.9
+            },
+            "colors": [
+              {
+                "color": "#2EA9FF44",
+                "position": 0
+              },
+              {
+                "color": "#00000000",
+                "position": 0.82
+              }
+            ]
+          },
+          "width": 276,
+          "height": 88
+        },
+        {
+          "type": "text",
+          "id": "zdO6D",
+          "x": 34,
+          "y": 122,
+          "name": "大时间",
+          "fill": "#F8FBFFFF",
+          "content": "10:30:45",
+          "fontFamily": "Inter",
+          "fontSize": 52,
+          "fontWeight": "800"
+        },
+        {
+          "type": "ellipse",
+          "id": "fMEO5",
+          "x": 377.96,
+          "y": 48,
+          "name": "太阳",
+          "fill": "#FFD34EFF",
+          "width": 26.04,
+          "height": 26.04
+        },
+        {
+          "type": "line",
+          "id": "JvP8G",
+          "x": 390.98,
+          "y": 61.019999999999996,
+          "name": "阳光",
+          "width": 11.16,
+          "height": 0,
+          "stroke": "#FFD34EFF",
+          "strokeWidth": 2,
+          "strokeLinecap": "round"
+        },
+        {
+          "type": "line",
+          "id": "PoSHY",
+          "x": 390.98,
+          "y": 61.019999999999996,
+          "name": "阳光",
+          "rotation": 45,
+          "width": 11.16,
+          "height": 0,
+          "stroke": "#FFD34EFF",
+          "strokeWidth": 2,
+          "strokeLinecap": "round"
+        },
+        {
+          "type": "line",
+          "id": "zMft0",
+          "x": 390.98,
+          "y": 61.019999999999996,
+          "name": "阳光",
+          "rotation": 90,
+          "width": 11.16,
+          "height": 0,
+          "stroke": "#FFD34EFF",
+          "strokeWidth": 2,
+          "strokeLinecap": "round"
+        },
+        {
+          "type": "line",
+          "id": "sclQg",
+          "x": 390.98,
+          "y": 61.019999999999996,
+          "name": "阳光",
+          "rotation": 135,
+          "width": 11.16,
+          "height": 0,
+          "stroke": "#FFD34EFF",
+          "strokeWidth": 2,
+          "strokeLinecap": "round"
+        },
+        {
+          "type": "line",
+          "id": "nghG0",
+          "x": 390.98,
+          "y": 61.019999999999996,
+          "name": "阳光",
+          "rotation": 180,
+          "width": 11.16,
+          "height": 0,
+          "stroke": "#FFD34EFF",
+          "strokeWidth": 2,
+          "strokeLinecap": "round"
+        },
+        {
+          "type": "line",
+          "id": "xyjC7",
+          "x": 390.98,
+          "y": 61.019999999999996,
+          "name": "阳光",
+          "rotation": 225,
+          "width": 11.16,
+          "height": 0,
+          "stroke": "#FFD34EFF",
+          "strokeWidth": 2,
+          "strokeLinecap": "round"
+        },
+        {
+          "type": "line",
+          "id": "bdIn9",
+          "x": 390.98,
+          "y": 61.019999999999996,
+          "name": "阳光",
+          "rotation": 270,
+          "width": 11.16,
+          "height": 0,
+          "stroke": "#FFD34EFF",
+          "strokeWidth": 2,
+          "strokeLinecap": "round"
+        },
+        {
+          "type": "line",
+          "id": "UXEyW",
+          "x": 390.98,
+          "y": 61.019999999999996,
+          "name": "阳光",
+          "rotation": 315,
+          "width": 11.16,
+          "height": 0,
+          "stroke": "#FFD34EFF",
+          "strokeWidth": 2,
+          "strokeLinecap": "round"
+        },
+        {
+          "type": "ellipse",
+          "id": "p5GjaB",
+          "x": 342,
+          "y": 69.08,
+          "name": "云朵左",
+          "fill": "#D8F0FFFF",
+          "width": 34.1,
+          "height": 22.32
+        },
+        {
+          "type": "ellipse",
+          "id": "NharU",
+          "x": 355.64,
+          "y": 56.68,
+          "name": "云朵中",
+          "fill": "#F5FBFFFF",
+          "width": 35.96,
+          "height": 33.480000000000004
+        },
+        {
+          "type": "ellipse",
+          "id": "tKHLM",
+          "x": 375.48,
+          "y": 67.22,
+          "name": "云朵右",
+          "fill": "#C8E3F6FF",
+          "width": 26.04,
+          "height": 21.080000000000002
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": 7.4399999999999995,
+          "id": "NWyu9",
+          "x": 346.96,
+          "y": 75.28,
+          "name": "云底",
+          "fill": "#DDEFFBFF",
+          "width": 48.36,
+          "height": 14.26
+        },
+        {
+          "type": "text",
+          "id": "iNm2X",
+          "x": 424,
+          "y": 84,
+          "name": "天气状态",
+          "fill": "#FFFFFFFF",
+          "content": "多云",
+          "fontFamily": "Inter",
+          "fontSize": 16,
+          "fontWeight": "500"
+        },
+        {
+          "type": "text",
+          "id": "MQYfm",
+          "x": 344,
+          "y": 128,
+          "name": "温度",
+          "fill": "#FFFFFFFF",
+          "content": "26°C",
+          "fontFamily": "Inter",
+          "fontSize": 36,
+          "fontWeight": "800"
+        },
+        {
+          "type": "text",
+          "id": "ViTJ5",
+          "x": 344,
+          "y": 174,
+          "name": "体感",
+          "fill": "#FFFFFFFF",
+          "content": "体感 27°C",
+          "fontFamily": "Inter",
+          "fontSize": 16,
+          "fontWeight": "500"
+        },
+        {
+          "type": "path",
+          "id": "N7SYSF",
+          "x": 348,
+          "y": 218,
+          "name": "水滴",
+          "geometry": "M12 0c-7 8-10 13-10 19 0 7 4.7 12 10 12 5.3 0 10-5 10-12 0-6-3-11-10-19z",
+          "viewBox": [
+            0,
+            0,
+            24,
+            31
+          ],
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": 0,
+            "size": {
+              "height": 1
+            },
+            "colors": [
+              {
+                "color": "#36BCFFFF",
+                "position": 0
+              },
+              {
+                "color": "#006AE8FF",
+                "position": 1
+              }
+            ]
+          },
+          "width": 18,
+          "height": 24.3
+        },
+        {
+          "type": "text",
+          "id": "NZgGS",
+          "x": 382,
+          "y": 224,
+          "name": "湿度值",
+          "fill": "#FFFFFFFF",
+          "content": "68%",
+          "fontFamily": "Inter",
+          "fontSize": 26,
+          "fontWeight": "700"
+        },
+        {
+          "type": "text",
+          "id": "xZgyK",
+          "x": 382,
+          "y": 262,
+          "name": "湿度",
+          "fill": "#FFFFFFFF",
+          "content": "湿度",
+          "fontFamily": "Inter",
+          "fontSize": 16,
+          "fontWeight": "500"
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "hpSqh",
+      "x": 500,
+      "y": 0,
+      "name": "页面2：天气预报",
+      "clip": true,
+      "width": 480,
+      "height": 320,
+      "fill": {
+        "type": "gradient",
+        "gradientType": "radial",
+        "enabled": true,
+        "rotation": 0,
+        "size": {
+          "width": 1.2,
+          "height": 1.1
+        },
+        "colors": [
+          {
+            "color": "#06284AFF",
+            "position": 0
+          },
+          {
+            "color": "#020914FF",
+            "position": 0.62
+          },
+          {
+            "color": "#000308FF",
+            "position": 1
+          }
+        ],
+        "center": {
+          "y": 0.3
+        }
+      },
+      "cornerRadius": 8,
+      "stroke": "#426182AA",
+      "strokeWidth": 1,
+      "layout": "none",
+      "children": [
+        {
+          "type": "ellipse",
+          "id": "r3ryG",
+          "x": 12,
+          "y": 18,
+          "name": "星点",
+          "opacity": 0.75,
+          "fill": "#18A7FFFF",
+          "width": 2,
+          "height": 2
+        },
+        {
+          "type": "ellipse",
+          "id": "bYAQP",
+          "x": 49,
+          "y": 77,
+          "name": "星点",
+          "opacity": 0.45,
+          "fill": "#B8E6FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "IkM0n",
+          "x": 86,
+          "y": 136,
+          "name": "星点",
+          "opacity": 0.45,
+          "fill": "#B8E6FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "ewFZ5",
+          "x": 123,
+          "y": 195,
+          "name": "星点",
+          "opacity": 0.45,
+          "fill": "#18A7FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "F8ggZa",
+          "x": 160,
+          "y": 254,
+          "name": "星点",
+          "opacity": 0.75,
+          "fill": "#B8E6FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "rAvJJ",
+          "x": 197,
+          "y": 61,
+          "name": "星点",
+          "opacity": 0.45,
+          "fill": "#B8E6FFFF",
+          "width": 2,
+          "height": 2
+        },
+        {
+          "type": "ellipse",
+          "id": "c3vb3",
+          "x": 234,
+          "y": 120,
+          "name": "星点",
+          "opacity": 0.45,
+          "fill": "#18A7FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "n8vZZO",
+          "x": 271,
+          "y": 179,
+          "name": "星点",
+          "opacity": 0.45,
+          "fill": "#B8E6FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "UVidd",
+          "x": 308,
+          "y": 238,
+          "name": "星点",
+          "opacity": 0.75,
+          "fill": "#B8E6FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "AbdnL",
+          "x": 345,
+          "y": 45,
+          "name": "星点",
+          "opacity": 0.45,
+          "fill": "#18A7FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "QIMSq",
+          "x": 382,
+          "y": 104,
+          "name": "星点",
+          "opacity": 0.45,
+          "fill": "#B8E6FFFF",
+          "width": 2,
+          "height": 2
+        },
+        {
+          "type": "ellipse",
+          "id": "bHjXe",
+          "x": 419,
+          "y": 163,
+          "name": "星点",
+          "opacity": 0.45,
+          "fill": "#B8E6FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "Q1Hoo",
+          "x": 456,
+          "y": 222,
+          "name": "星点",
+          "opacity": 0.75,
+          "fill": "#18A7FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "zN3t0",
+          "x": 41,
+          "y": 29,
+          "name": "星点",
+          "opacity": 0.45,
+          "fill": "#B8E6FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "VDMe4",
+          "x": 78,
+          "y": 88,
+          "name": "星点",
+          "opacity": 0.45,
+          "fill": "#B8E6FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "OP55t",
+          "x": 115,
+          "y": 147,
+          "name": "星点",
+          "opacity": 0.45,
+          "fill": "#18A7FFFF",
+          "width": 2,
+          "height": 2
+        },
+        {
+          "type": "ellipse",
+          "id": "Fphtc",
+          "x": 152,
+          "y": 206,
+          "name": "星点",
+          "opacity": 0.75,
+          "fill": "#B8E6FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "wkNtE",
+          "x": 189,
+          "y": 265,
+          "name": "星点",
+          "opacity": 0.45,
+          "fill": "#B8E6FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "RiuCE",
+          "x": 226,
+          "y": 72,
+          "name": "星点",
+          "opacity": 0.45,
+          "fill": "#18A7FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "G2paI",
+          "x": 263,
+          "y": 131,
+          "name": "星点",
+          "opacity": 0.45,
+          "fill": "#B8E6FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "YEX7o",
+          "x": 300,
+          "y": 190,
+          "name": "星点",
+          "opacity": 0.75,
+          "fill": "#B8E6FFFF",
+          "width": 2,
+          "height": 2
+        },
+        {
+          "type": "ellipse",
+          "id": "X8fnNk",
+          "x": 337,
+          "y": 249,
+          "name": "星点",
+          "opacity": 0.45,
+          "fill": "#18A7FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "mUO5Q",
+          "x": 374,
+          "y": 56,
+          "name": "星点",
+          "opacity": 0.45,
+          "fill": "#B8E6FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "grG8V",
+          "x": 411,
+          "y": 115,
+          "name": "星点",
+          "opacity": 0.45,
+          "fill": "#B8E6FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "SbD1L",
+          "x": 448,
+          "y": 174,
+          "name": "星点",
+          "opacity": 0.75,
+          "fill": "#18A7FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "J66NHl",
+          "x": 33,
+          "y": 233,
+          "name": "星点",
+          "opacity": 0.45,
+          "fill": "#B8E6FFFF",
+          "width": 2,
+          "height": 2
+        },
+        {
+          "type": "ellipse",
+          "id": "c6WaZn",
+          "x": 70,
+          "y": 40,
+          "name": "星点",
+          "opacity": 0.45,
+          "fill": "#B8E6FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "QM5ZM",
+          "x": 107,
+          "y": 99,
+          "name": "星点",
+          "opacity": 0.45,
+          "fill": "#18A7FFFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "line",
+          "id": "QSWMC",
+          "x": 40,
+          "y": 276,
+          "name": "科技线",
+          "width": 70,
+          "height": 0,
+          "stroke": "#0A74C877",
+          "strokeWidth": 1
+        },
+        {
+          "type": "line",
+          "id": "TRSOJ",
+          "x": 105,
+          "y": 268,
+          "name": "科技线",
+          "width": 70,
+          "height": 0,
+          "stroke": "#0A74C877",
+          "strokeWidth": 1
+        },
+        {
+          "type": "line",
+          "id": "sVc58",
+          "x": 170,
+          "y": 260,
+          "name": "科技线",
+          "width": 70,
+          "height": 0,
+          "stroke": "#0A74C877",
+          "strokeWidth": 1
+        },
+        {
+          "type": "line",
+          "id": "lpBnC",
+          "x": 235,
+          "y": 252,
+          "name": "科技线",
+          "width": 70,
+          "height": 0,
+          "stroke": "#0A74C877",
+          "strokeWidth": 1
+        },
+        {
+          "type": "line",
+          "id": "a1zyCW",
+          "x": 300,
+          "y": 244,
+          "name": "科技线",
+          "width": 70,
+          "height": 0,
+          "stroke": "#0A74C877",
+          "strokeWidth": 1
+        },
+        {
+          "type": "line",
+          "id": "m60J2",
+          "x": 365,
+          "y": 236,
+          "name": "科技线",
+          "width": 70,
+          "height": 0,
+          "stroke": "#0A74C877",
+          "strokeWidth": 1
+        },
+        {
+          "type": "text",
+          "id": "YH4HJ",
+          "x": 210,
+          "y": 24,
+          "name": "标题",
+          "fill": "#FFFFFFFF",
+          "content": "3天天气预报",
+          "fontFamily": "Inter",
+          "fontSize": 18,
+          "fontWeight": "600"
+        },
+        {
+          "type": "icon",
+          "id": "TuR43",
+          "x": 438,
+          "y": 20,
+          "name": "刷新",
+          "width": 24,
+          "height": 24,
+          "icon": "refresh-cw",
+          "library": "lucide",
+          "fill": "#FFFFFFFF"
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": 8,
+          "id": "haJQl",
+          "x": 20,
+          "y": 72,
+          "name": "天气卡片1",
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": 180,
+            "size": {
+              "height": 1
+            },
+            "colors": [
+              {
+                "color": "#0F345EFF",
+                "position": 0
+              },
+              {
+                "color": "#061322DD",
+                "position": 1
+              }
+            ]
+          },
+          "width": 132,
+          "height": 206,
+          "stroke": "#458BD1AA",
+          "strokeWidth": 1
+        },
+        {
+          "type": "text",
+          "id": "ZsXWN",
+          "x": 44,
+          "y": 90,
+          "name": "日期0",
+          "fill": "#FFFFFFFF",
+          "content": "05/20",
+          "fontFamily": "Inter",
+          "fontSize": 16,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "text",
+          "id": "VOIGf",
+          "x": 96,
+          "y": 90,
+          "name": "日名0",
+          "fill": "#FFFFFFFF",
+          "content": "今天",
+          "fontFamily": "Inter",
+          "fontSize": 16,
+          "fontWeight": "600"
+        },
+        {
+          "type": "ellipse",
+          "id": "J6G7c",
+          "x": 94.16,
+          "y": 118,
+          "name": "太阳",
+          "fill": "#FFD24AFF",
+          "width": 21.84,
+          "height": 21.84
+        },
+        {
+          "type": "line",
+          "id": "Vp4QC",
+          "x": 105.08,
+          "y": 128.92,
+          "name": "阳光",
+          "width": 9.36,
+          "height": 0,
+          "stroke": "#FFD24AFF",
+          "strokeWidth": 2,
+          "strokeLinecap": "round"
+        },
+        {
+          "type": "line",
+          "id": "YF4A9",
+          "x": 105.08,
+          "y": 128.92,
+          "name": "阳光",
+          "rotation": 45,
+          "width": 9.36,
+          "height": 0,
+          "stroke": "#FFD24AFF",
+          "strokeWidth": 2,
+          "strokeLinecap": "round"
+        },
+        {
+          "type": "line",
+          "id": "zxfjg",
+          "x": 105.08,
+          "y": 128.92,
+          "name": "阳光",
+          "rotation": 90,
+          "width": 9.36,
+          "height": 0,
+          "stroke": "#FFD24AFF",
+          "strokeWidth": 2,
+          "strokeLinecap": "round"
+        },
+        {
+          "type": "line",
+          "id": "fITCy",
+          "x": 105.08,
+          "y": 128.92,
+          "name": "阳光",
+          "rotation": 135,
+          "width": 9.36,
+          "height": 0,
+          "stroke": "#FFD24AFF",
+          "strokeWidth": 2,
+          "strokeLinecap": "round"
+        },
+        {
+          "type": "line",
+          "id": "X0j1DA",
+          "x": 105.08,
+          "y": 128.92,
+          "name": "阳光",
+          "rotation": 180,
+          "width": 9.36,
+          "height": 0,
+          "stroke": "#FFD24AFF",
+          "strokeWidth": 2,
+          "strokeLinecap": "round"
+        },
+        {
+          "type": "line",
+          "id": "YvPiv",
+          "x": 105.08,
+          "y": 128.92,
+          "name": "阳光",
+          "rotation": 225,
+          "width": 9.36,
+          "height": 0,
+          "stroke": "#FFD24AFF",
+          "strokeWidth": 2,
+          "strokeLinecap": "round"
+        },
+        {
+          "type": "line",
+          "id": "teNIA",
+          "x": 105.08,
+          "y": 128.92,
+          "name": "阳光",
+          "rotation": 270,
+          "width": 9.36,
+          "height": 0,
+          "stroke": "#FFD24AFF",
+          "strokeWidth": 2,
+          "strokeLinecap": "round"
+        },
+        {
+          "type": "line",
+          "id": "FpHzK",
+          "x": 105.08,
+          "y": 128.92,
+          "name": "阳光",
+          "rotation": 315,
+          "width": 9.36,
+          "height": 0,
+          "stroke": "#FFD24AFF",
+          "strokeWidth": 2,
+          "strokeLinecap": "round"
+        },
+        {
+          "type": "ellipse",
+          "id": "tR95n",
+          "x": 64,
+          "y": 134.64,
+          "name": "云朵左",
+          "fill": "#D9F0FFFF",
+          "width": 28.6,
+          "height": 19.76
+        },
+        {
+          "type": "ellipse",
+          "id": "UV8sM",
+          "x": 75.44,
+          "y": 124.24,
+          "name": "云朵中",
+          "fill": "#F4FBFFFF",
+          "width": 29.120000000000005,
+          "height": 29.120000000000005
+        },
+        {
+          "type": "ellipse",
+          "id": "zvJWM",
+          "x": 91.03999999999999,
+          "y": 132.56,
+          "name": "云朵右",
+          "fill": "#C8E4F6FF",
+          "width": 21.84,
+          "height": 18.72
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": 6.24,
+          "id": "VlnJs",
+          "x": 69.2,
+          "y": 139.84,
+          "name": "云底",
+          "fill": "#DDEFFBFF",
+          "width": 39,
+          "height": 13
+        },
+        {
+          "type": "text",
+          "id": "ao9Jc",
+          "x": 76,
+          "y": 166,
+          "name": "天气文字0",
+          "fill": "#FFFFFFFF",
+          "content": "多云",
+          "fontFamily": "Inter",
+          "fontSize": 16,
+          "fontWeight": "600"
+        },
+        {
+          "type": "text",
+          "id": "fRBz5",
+          "x": 55,
+          "y": 206,
+          "name": "温差0",
+          "fill": "#FFFFFFFF",
+          "content": "26°C / 21°C",
+          "fontFamily": "Inter",
+          "fontSize": 16,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "path",
+          "id": "f4uIOw",
+          "x": 62,
+          "y": 238,
+          "name": "水滴",
+          "geometry": "M12 0c-7 8-10 13-10 19 0 7 4.7 12 10 12 5.3 0 10-5 10-12 0-6-3-11-10-19z",
+          "viewBox": [
+            0,
+            0,
+            24,
+            31
+          ],
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": 0,
+            "size": {
+              "height": 1
+            },
+            "colors": [
+              {
+                "color": "#35B8FFFF",
+                "position": 0
+              },
+              {
+                "color": "#0069E6FF",
+                "position": 1
+              }
+            ]
+          },
+          "width": 13,
+          "height": 17.55
+        },
+        {
+          "type": "text",
+          "id": "Z3p7o",
+          "x": 90,
+          "y": 240,
+          "name": "湿度0",
+          "fill": "#FFFFFFFF",
+          "content": "68%",
+          "fontFamily": "Inter",
+          "fontSize": 20,
+          "fontWeight": "600"
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": 8,
+          "id": "iBxc8",
+          "x": 166,
+          "y": 72,
+          "name": "天气卡片2",
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": 180,
+            "size": {
+              "height": 1
+            },
+            "colors": [
+              {
+                "color": "#0F345EFF",
+                "position": 0
+              },
+              {
+                "color": "#061322DD",
+                "position": 1
+              }
+            ]
+          },
+          "width": 132,
+          "height": 206,
+          "stroke": "#458BD1AA",
+          "strokeWidth": 1
+        },
+        {
+          "type": "text",
+          "id": "t3yitO",
+          "x": 190,
+          "y": 90,
+          "name": "日期1",
+          "fill": "#FFFFFFFF",
+          "content": "05/21",
+          "fontFamily": "Inter",
+          "fontSize": 16,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "text",
+          "id": "AszNh",
+          "x": 242,
+          "y": 90,
+          "name": "日名1",
+          "fill": "#FFFFFFFF",
+          "content": "明天",
+          "fontFamily": "Inter",
+          "fontSize": 16,
+          "fontWeight": "600"
+        },
+        {
+          "type": "ellipse",
+          "id": "MqvDy",
+          "x": 210,
+          "y": 134.64,
+          "name": "云朵左",
+          "fill": "#D9F0FFFF",
+          "width": 28.6,
+          "height": 19.76
+        },
+        {
+          "type": "ellipse",
+          "id": "wauFW",
+          "x": 221.44,
+          "y": 124.24,
+          "name": "云朵中",
+          "fill": "#F4FBFFFF",
+          "width": 29.120000000000005,
+          "height": 29.120000000000005
+        },
+        {
+          "type": "ellipse",
+          "id": "t38gWp",
+          "x": 237.04,
+          "y": 132.56,
+          "name": "云朵右",
+          "fill": "#C8E4F6FF",
+          "width": 21.84,
+          "height": 18.72
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": 6.24,
+          "id": "vib5V",
+          "x": 215.2,
+          "y": 139.84,
+          "name": "云底",
+          "fill": "#DDEFFBFF",
+          "width": 39,
+          "height": 13
+        },
+        {
+          "type": "path",
+          "id": "cIxMf",
+          "x": 218,
+          "y": 168,
+          "name": "水滴",
+          "geometry": "M12 0c-7 8-10 13-10 19 0 7 4.7 12 10 12 5.3 0 10-5 10-12 0-6-3-11-10-19z",
+          "viewBox": [
+            0,
+            0,
+            24,
+            31
+          ],
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": 0,
+            "size": {
+              "height": 1
+            },
+            "colors": [
+              {
+                "color": "#35B8FFFF",
+                "position": 0
+              },
+              {
+                "color": "#0069E6FF",
+                "position": 1
+              }
+            ]
+          },
+          "width": 8,
+          "height": 10.8
+        },
+        {
+          "type": "path",
+          "id": "wSTVa",
+          "x": 233,
+          "y": 178,
+          "name": "水滴",
+          "geometry": "M12 0c-7 8-10 13-10 19 0 7 4.7 12 10 12 5.3 0 10-5 10-12 0-6-3-11-10-19z",
+          "viewBox": [
+            0,
+            0,
+            24,
+            31
+          ],
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": 0,
+            "size": {
+              "height": 1
+            },
+            "colors": [
+              {
+                "color": "#35B8FFFF",
+                "position": 0
+              },
+              {
+                "color": "#0069E6FF",
+                "position": 1
+              }
+            ]
+          },
+          "width": 8,
+          "height": 10.8
+        },
+        {
+          "type": "path",
+          "id": "u8PCai",
+          "x": 248,
+          "y": 168,
+          "name": "水滴",
+          "geometry": "M12 0c-7 8-10 13-10 19 0 7 4.7 12 10 12 5.3 0 10-5 10-12 0-6-3-11-10-19z",
+          "viewBox": [
+            0,
+            0,
+            24,
+            31
+          ],
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": 0,
+            "size": {
+              "height": 1
+            },
+            "colors": [
+              {
+                "color": "#35B8FFFF",
+                "position": 0
+              },
+              {
+                "color": "#0069E6FF",
+                "position": 1
+              }
+            ]
+          },
+          "width": 8,
+          "height": 10.8
+        },
+        {
+          "type": "path",
+          "id": "oXHBw",
+          "x": 263,
+          "y": 178,
+          "name": "水滴",
+          "geometry": "M12 0c-7 8-10 13-10 19 0 7 4.7 12 10 12 5.3 0 10-5 10-12 0-6-3-11-10-19z",
+          "viewBox": [
+            0,
+            0,
+            24,
+            31
+          ],
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": 0,
+            "size": {
+              "height": 1
+            },
+            "colors": [
+              {
+                "color": "#35B8FFFF",
+                "position": 0
+              },
+              {
+                "color": "#0069E6FF",
+                "position": 1
+              }
+            ]
+          },
+          "width": 8,
+          "height": 10.8
+        },
+        {
+          "type": "text",
+          "id": "JnxYN",
+          "x": 222,
+          "y": 166,
+          "name": "天气文字1",
+          "fill": "#FFFFFFFF",
+          "content": "小雨",
+          "fontFamily": "Inter",
+          "fontSize": 16,
+          "fontWeight": "600"
+        },
+        {
+          "type": "text",
+          "id": "HYKa8",
+          "x": 201,
+          "y": 206,
+          "name": "温差1",
+          "fill": "#FFFFFFFF",
+          "content": "24°C / 20°C",
+          "fontFamily": "Inter",
+          "fontSize": 16,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "path",
+          "id": "nDE88",
+          "x": 208,
+          "y": 238,
+          "name": "水滴",
+          "geometry": "M12 0c-7 8-10 13-10 19 0 7 4.7 12 10 12 5.3 0 10-5 10-12 0-6-3-11-10-19z",
+          "viewBox": [
+            0,
+            0,
+            24,
+            31
+          ],
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": 0,
+            "size": {
+              "height": 1
+            },
+            "colors": [
+              {
+                "color": "#35B8FFFF",
+                "position": 0
+              },
+              {
+                "color": "#0069E6FF",
+                "position": 1
+              }
+            ]
+          },
+          "width": 13,
+          "height": 17.55
+        },
+        {
+          "type": "text",
+          "id": "q9kY2X",
+          "x": 236,
+          "y": 240,
+          "name": "湿度1",
+          "fill": "#FFFFFFFF",
+          "content": "72%",
+          "fontFamily": "Inter",
+          "fontSize": 20,
+          "fontWeight": "600"
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": 8,
+          "id": "MIteA",
+          "x": 312,
+          "y": 72,
+          "name": "天气卡片3",
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": 180,
+            "size": {
+              "height": 1
+            },
+            "colors": [
+              {
+                "color": "#0F345EFF",
+                "position": 0
+              },
+              {
+                "color": "#061322DD",
+                "position": 1
+              }
+            ]
+          },
+          "width": 132,
+          "height": 206,
+          "stroke": "#458BD1AA",
+          "strokeWidth": 1
+        },
+        {
+          "type": "text",
+          "id": "Y3IYSi",
+          "x": 336,
+          "y": 90,
+          "name": "日期2",
+          "fill": "#FFFFFFFF",
+          "content": "05/22",
+          "fontFamily": "Inter",
+          "fontSize": 16,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "text",
+          "id": "cqK6Q",
+          "x": 388,
+          "y": 90,
+          "name": "日名2",
+          "fill": "#FFFFFFFF",
+          "content": "后天",
+          "fontFamily": "Inter",
+          "fontSize": 16,
+          "fontWeight": "600"
+        },
+        {
+          "type": "ellipse",
+          "id": "hyQG1",
+          "x": 356,
+          "y": 134.64,
+          "name": "云朵左",
+          "fill": "#D9F0FFFF",
+          "width": 28.6,
+          "height": 19.76
+        },
+        {
+          "type": "ellipse",
+          "id": "VA9ON",
+          "x": 367.44,
+          "y": 124.24,
+          "name": "云朵中",
+          "fill": "#F4FBFFFF",
+          "width": 29.120000000000005,
+          "height": 29.120000000000005
+        },
+        {
+          "type": "ellipse",
+          "id": "S6oKWN",
+          "x": 383.04,
+          "y": 132.56,
+          "name": "云朵右",
+          "fill": "#C8E4F6FF",
+          "width": 21.84,
+          "height": 18.72
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": 6.24,
+          "id": "dAcOe",
+          "x": 361.2,
+          "y": 139.84,
+          "name": "云底",
+          "fill": "#DDEFFBFF",
+          "width": 39,
+          "height": 13
+        },
+        {
+          "type": "text",
+          "id": "q8mPT",
+          "x": 368,
+          "y": 166,
+          "name": "天气文字2",
+          "fill": "#FFFFFFFF",
+          "content": "阴",
+          "fontFamily": "Inter",
+          "fontSize": 16,
+          "fontWeight": "600"
+        },
+        {
+          "type": "text",
+          "id": "lGaw0",
+          "x": 347,
+          "y": 206,
+          "name": "温差2",
+          "fill": "#FFFFFFFF",
+          "content": "23°C / 19°C",
+          "fontFamily": "Inter",
+          "fontSize": 16,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "path",
+          "id": "iqffh",
+          "x": 354,
+          "y": 238,
+          "name": "水滴",
+          "geometry": "M12 0c-7 8-10 13-10 19 0 7 4.7 12 10 12 5.3 0 10-5 10-12 0-6-3-11-10-19z",
+          "viewBox": [
+            0,
+            0,
+            24,
+            31
+          ],
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": 0,
+            "size": {
+              "height": 1
+            },
+            "colors": [
+              {
+                "color": "#35B8FFFF",
+                "position": 0
+              },
+              {
+                "color": "#0069E6FF",
+                "position": 1
+              }
+            ]
+          },
+          "width": 13,
+          "height": 17.55
+        },
+        {
+          "type": "text",
+          "id": "QmRlG",
+          "x": 382,
+          "y": 240,
+          "name": "湿度2",
+          "fill": "#FFFFFFFF",
+          "content": "65%",
+          "fontFamily": "Inter",
+          "fontSize": 20,
+          "fontWeight": "600"
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "nEpio",
+      "x": 1000,
+      "y": 0,
+      "name": "页面3：Claude Code 消耗情况",
+      "clip": true,
+      "width": 480,
+      "height": 320,
+      "fill": {
+        "type": "gradient",
+        "gradientType": "radial",
+        "enabled": true,
+        "rotation": 0,
+        "size": {
+          "width": 1.2,
+          "height": 1.1
+        },
+        "colors": [
+          {
+            "color": "#06284AFF",
+            "position": 0
+          },
+          {
+            "color": "#020914FF",
+            "position": 0.62
+          },
+          {
+            "color": "#000308FF",
+            "position": 1
+          }
+        ],
+        "center": {
+          "y": 0.3
+        }
+      },
+      "cornerRadius": 8,
+      "stroke": "#426182AA",
+      "strokeWidth": 1,
+      "layout": "none",
+      "children": [
+        {
+          "type": "ellipse",
+          "id": "s7m52A",
+          "x": 16,
+          "y": 16,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "p4NX1x",
+          "x": 69,
+          "y": 63,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "oaFmV",
+          "x": 122,
+          "y": 110,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "qrKhL",
+          "x": 175,
+          "y": 157,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "ZIVD7",
+          "x": 228,
+          "y": 204,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "izLM2",
+          "x": 281,
+          "y": 251,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "zDW7t",
+          "x": 334,
+          "y": 28,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "jdCQT",
+          "x": 387,
+          "y": 75,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "ZdLRP",
+          "x": 440,
+          "y": 122,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "gpXaB",
+          "x": 53,
+          "y": 169,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "C95lgZ",
+          "x": 106,
+          "y": 216,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "gnsks",
+          "x": 159,
+          "y": 263,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "OYhoq",
+          "x": 212,
+          "y": 40,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "v28ytO",
+          "x": 265,
+          "y": 87,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "CjreD",
+          "x": 318,
+          "y": 134,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "OWhiZ",
+          "x": 371,
+          "y": 181,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "MsoPz",
+          "x": 424,
+          "y": 228,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "Y2FzJ",
+          "x": 37,
+          "y": 275,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": 7,
+          "id": "rz9aZ",
+          "x": 18,
+          "y": 20,
+          "name": "应用图标",
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": 0,
+            "size": {
+              "height": 1
+            },
+            "colors": [
+              {
+                "color": "#C46A22FF",
+                "position": 0
+              },
+              {
+                "color": "#3A1E5EFF",
+                "position": 1
+              }
+            ]
+          },
+          "width": 34,
+          "height": 34,
+          "stroke": "#FFFFFF33",
+          "strokeWidth": 1
+        },
+        {
+          "type": "text",
+          "id": "FxRiV",
+          "x": 28,
+          "y": 25,
+          "name": "图标字",
+          "fill": "#FFFFFFFF",
+          "content": "C",
+          "fontFamily": "Inter",
+          "fontSize": 25,
+          "fontWeight": "800"
+        },
+        {
+          "type": "text",
+          "id": "pgzWZ",
+          "x": 66,
+          "y": 28,
+          "name": "标题",
+          "fill": "#FFFFFFFF",
+          "content": "Claude Code 消耗情况",
+          "fontFamily": "Inter",
+          "fontSize": 18,
+          "fontWeight": "700"
+        },
+        {
+          "type": "text",
+          "id": "cgvcp",
+          "x": 326,
+          "y": 31,
+          "name": "更新时间",
+          "fill": "#CAD5E4FF",
+          "content": "更新：27 秒前",
+          "fontFamily": "Inter",
+          "fontSize": 12,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "icon",
+          "id": "GAZNa",
+          "x": 438,
+          "y": 24,
+          "name": "刷新",
+          "width": 22,
+          "height": 22,
+          "icon": "refresh-cw",
+          "library": "lucide",
+          "fill": "#FFFFFFFF"
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": 8,
+          "id": "Lsiwc",
+          "x": 18,
+          "y": 70,
+          "name": "费用面板",
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": 180,
+            "size": {
+              "height": 1
+            },
+            "colors": [
+              {
+                "color": "#112B46EE",
+                "position": 0
+              },
+              {
+                "color": "#06111DDD",
+                "position": 1
+              }
+            ]
+          },
+          "width": 266,
+          "height": 216,
+          "stroke": "#244B76AA",
+          "strokeWidth": 1
+        },
+        {
+          "type": "text",
+          "id": "SMMfg",
+          "x": 32,
+          "y": 88,
+          "name": "每日",
+          "fill": "#FFFFFFFF",
+          "content": "每日费用限制",
+          "fontFamily": "Inter",
+          "fontSize": 14,
+          "fontWeight": "600"
+        },
+        {
+          "type": "text",
+          "id": "yPBlu",
+          "x": 32,
+          "y": 118,
+          "name": "每日金额",
+          "fill": "#FFFFFFFF",
+          "content": "$18.3220 / $40.00",
+          "fontFamily": "Inter",
+          "fontSize": 20,
+          "fontWeight": "700"
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": 5,
+          "id": "mj2kJ",
+          "x": 32,
+          "y": 154,
+          "name": "进度底",
+          "fill": "#223247FF",
+          "width": 188,
+          "height": 11
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": 5,
+          "id": "yNsla",
+          "x": 32,
+          "y": 154,
+          "name": "进度值",
+          "fill": "#C46A22FF",
+          "width": 86.1228,
+          "height": 11
+        },
+        {
+          "type": "text",
+          "id": "k4aQw",
+          "x": 228,
+          "y": 154,
+          "name": "每日百分比",
+          "fill": "#D6DEEAFF",
+          "content": "45.81%",
+          "fontFamily": "Inter",
+          "fontSize": 12,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "line",
+          "id": "ekICg",
+          "x": 32,
+          "y": 190,
+          "name": "分割线",
+          "width": 238,
+          "height": 0,
+          "stroke": "#29445FFF",
+          "strokeWidth": 1
+        },
+        {
+          "type": "text",
+          "id": "eJozw",
+          "x": 32,
+          "y": 212,
+          "name": "模型",
+          "fill": "#FFFFFFFF",
+          "content": "Claude 模型周费用限制",
+          "fontFamily": "Inter",
+          "fontSize": 14,
+          "fontWeight": "500"
+        },
+        {
+          "type": "text",
+          "id": "l8u0n",
+          "x": 32,
+          "y": 244,
+          "name": "模型金额",
+          "fill": "#FFFFFFFF",
+          "content": "$73.1017 / $150.00",
+          "fontFamily": "Inter",
+          "fontSize": 20,
+          "fontWeight": "700"
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": 5,
+          "id": "leKne",
+          "x": 32,
+          "y": 280,
+          "name": "进度底",
+          "fill": "#223247FF",
+          "width": 188,
+          "height": 11
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": 5,
+          "id": "s0NVLf",
+          "x": 32,
+          "y": 280,
+          "name": "进度值",
+          "fill": "#C46A22FF",
+          "width": 91.61240000000001,
+          "height": 11
+        },
+        {
+          "type": "text",
+          "id": "ZQSjP",
+          "x": 228,
+          "y": 280,
+          "name": "模型百分比",
+          "fill": "#D6DEEAFF",
+          "content": "48.73%",
+          "fontFamily": "Inter",
+          "fontSize": 12,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": 8,
+          "id": "OQtLa",
+          "x": 298,
+          "y": 70,
+          "name": "余量面板",
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": 180,
+            "size": {
+              "height": 1
+            },
+            "colors": [
+              {
+                "color": "#112B46EE",
+                "position": 0
+              },
+              {
+                "color": "#06111DDD",
+                "position": 1
+              }
+            ]
+          },
+          "width": 164,
+          "height": 216,
+          "stroke": "#244B76AA",
+          "strokeWidth": 1
+        },
+        {
+          "type": "text",
+          "id": "r4VWgc",
+          "x": 314,
+          "y": 88,
+          "name": "余量标题",
+          "fill": "#D5DDEAFF",
+          "content": "剩余用量",
+          "fontFamily": "Inter",
+          "fontSize": 13,
+          "fontWeight": "500"
+        },
+        {
+          "type": "icon",
+          "id": "HBNZE",
+          "x": 316,
+          "y": 124,
+          "name": "时钟",
+          "width": 28,
+          "height": 28,
+          "icon": "timer",
+          "library": "lucide",
+          "fill": "#2E9BFFFF"
+        },
+        {
+          "type": "text",
+          "id": "jrzpd",
+          "x": 354,
+          "y": 128,
+          "name": "小时",
+          "fill": "#FFFFFFFF",
+          "content": "5 小时",
+          "fontFamily": "Inter",
+          "fontSize": 16,
+          "fontWeight": "500"
+        },
+        {
+          "type": "text",
+          "id": "nD6cL",
+          "x": 424,
+          "y": 130,
+          "name": "小时百分比",
+          "fill": "#37F18FFF",
+          "content": "99%",
+          "fontFamily": "Inter",
+          "fontSize": 14,
+          "fontWeight": "600"
+        },
+        {
+          "type": "line",
+          "id": "lhiOu",
+          "x": 314,
+          "y": 174,
+          "name": "余量分割",
+          "width": 132,
+          "height": 0,
+          "stroke": "#29445FFF",
+          "strokeWidth": 1
+        },
+        {
+          "type": "icon",
+          "id": "F9OICq",
+          "x": 316,
+          "y": 206,
+          "name": "日历",
+          "width": 28,
+          "height": 28,
+          "icon": "calendar",
+          "library": "lucide",
+          "fill": "#FFFFFFFF"
+        },
+        {
+          "type": "text",
+          "id": "f5iYfg",
+          "x": 354,
+          "y": 204,
+          "name": "周",
+          "fill": "#FFFFFFFF",
+          "content": "1 周",
+          "fontFamily": "Inter",
+          "fontSize": 16,
+          "fontWeight": "500"
+        },
+        {
+          "type": "text",
+          "id": "SjcqH",
+          "x": 354,
+          "y": 236,
+          "name": "日期",
+          "fill": "#FFFFFFFF",
+          "content": "6月5日",
+          "fontFamily": "Inter",
+          "fontSize": 16,
+          "fontWeight": "500"
+        },
+        {
+          "type": "text",
+          "id": "K6CD2b",
+          "x": 426,
+          "y": 224,
+          "name": "周百分比",
+          "fill": "#B15DFFFF",
+          "content": "81%",
+          "fontFamily": "Inter",
+          "fontSize": 14,
+          "fontWeight": "600"
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "QOSW7",
+      "x": 500,
+      "y": 360,
+      "name": "页面4：设置页",
+      "clip": true,
+      "width": 480,
+      "height": 320,
+      "fill": {
+        "type": "gradient",
+        "gradientType": "radial",
+        "enabled": true,
+        "rotation": 0,
+        "size": {
+          "width": 1.2,
+          "height": 1.1
+        },
+        "colors": [
+          {
+            "color": "#06284AFF",
+            "position": 0
+          },
+          {
+            "color": "#020914FF",
+            "position": 0.62
+          },
+          {
+            "color": "#000308FF",
+            "position": 1
+          }
+        ],
+        "center": {
+          "y": 0.3
+        }
+      },
+      "cornerRadius": 8,
+      "stroke": "#426182AA",
+      "strokeWidth": 1,
+      "layout": "none",
+      "children": [
+        {
+          "type": "ellipse",
+          "id": "RAhec",
+          "x": 16,
+          "y": 16,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "HOYRt",
+          "x": 69,
+          "y": 63,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "aMhsV",
+          "x": 122,
+          "y": 110,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "ALEx1",
+          "x": 175,
+          "y": 157,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "UikBQ",
+          "x": 228,
+          "y": 204,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "T6dAgC",
+          "x": 281,
+          "y": 251,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "EQkea",
+          "x": 334,
+          "y": 28,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "qe5B0",
+          "x": 387,
+          "y": 75,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "jK3su",
+          "x": 440,
+          "y": 122,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "hwQwr",
+          "x": 53,
+          "y": 169,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "bz06i",
+          "x": 106,
+          "y": 216,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "Mjq0J",
+          "x": 159,
+          "y": 263,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "Diqox",
+          "x": 212,
+          "y": 40,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "Dsb3R",
+          "x": 265,
+          "y": 87,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "i5H7F",
+          "x": 318,
+          "y": 134,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "GtQwI",
+          "x": 371,
+          "y": 181,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "VyQvr",
+          "x": 424,
+          "y": 228,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "h3xwS",
+          "x": 37,
+          "y": 275,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "icon",
+          "id": "lURK8",
+          "x": 22,
+          "y": 20,
+          "name": "返回",
+          "width": 26,
+          "height": 26,
+          "icon": "chevron-left",
+          "library": "lucide",
+          "fill": "#FFFFFFFF"
+        },
+        {
+          "type": "text",
+          "id": "lWm4I",
+          "x": 228,
+          "y": 24,
+          "name": "设置标题",
+          "fill": "#FFFFFFFF",
+          "content": "设置",
+          "fontFamily": "Inter",
+          "fontSize": 20,
+          "fontWeight": "700"
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": 8,
+          "id": "QJROg",
+          "x": 20,
+          "y": 68,
+          "name": "设置项0",
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": 180,
+            "size": {
+              "height": 1
+            },
+            "colors": [
+              {
+                "color": "#112B46EE",
+                "position": 0
+              },
+              {
+                "color": "#06111DDD",
+                "position": 1
+              }
+            ]
+          },
+          "width": 440,
+          "height": 78,
+          "stroke": "#3A7CADAA",
+          "strokeWidth": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "qScc8",
+          "x": 38,
+          "y": 84,
+          "name": "设置圆标0",
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": 0,
+            "size": {
+              "height": 1
+            },
+            "colors": [
+              {
+                "color": "#1683FFFF",
+                "position": 0
+              },
+              {
+                "color": "#432875FF",
+                "position": 1
+              }
+            ]
+          },
+          "width": 46,
+          "height": 46
+        },
+        {
+          "type": "icon",
+          "id": "Xy4oi",
+          "x": 48,
+          "y": 94,
+          "name": "设置图标0",
+          "width": 26,
+          "height": 26,
+          "icon": "wifi",
+          "library": "lucide",
+          "fill": "#FFFFFFFF"
+        },
+        {
+          "type": "text",
+          "id": "DEuOy",
+          "x": 104,
+          "y": 90,
+          "name": "设置主文0",
+          "fill": "#FFFFFFFF",
+          "content": "WiFi 设置",
+          "fontFamily": "Inter",
+          "fontSize": 18,
+          "fontWeight": "700"
+        },
+        {
+          "type": "text",
+          "id": "pi7je",
+          "x": 104,
+          "y": 116,
+          "name": "设置副文0",
+          "fill": "#CAD5E4FF",
+          "content": "连接和管理 WiFi 网络",
+          "fontFamily": "Inter",
+          "fontSize": 14,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "icon",
+          "id": "Nyb6k",
+          "x": 420,
+          "y": 96,
+          "name": "进入0",
+          "width": 22,
+          "height": 22,
+          "icon": "chevron-right",
+          "library": "lucide",
+          "fill": "#FFFFFFFF"
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": 8,
+          "id": "zuggQ",
+          "x": 20,
+          "y": 162,
+          "name": "设置项1",
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": 180,
+            "size": {
+              "height": 1
+            },
+            "colors": [
+              {
+                "color": "#112B46EE",
+                "position": 0
+              },
+              {
+                "color": "#06111DDD",
+                "position": 1
+              }
+            ]
+          },
+          "width": 440,
+          "height": 78,
+          "stroke": "#3A7CADAA",
+          "strokeWidth": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "MSd2K",
+          "x": 38,
+          "y": 178,
+          "name": "设置圆标1",
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": 0,
+            "size": {
+              "height": 1
+            },
+            "colors": [
+              {
+                "color": "#7A5CFFFF",
+                "position": 0
+              },
+              {
+                "color": "#432875FF",
+                "position": 1
+              }
+            ]
+          },
+          "width": 46,
+          "height": 46
+        },
+        {
+          "type": "icon",
+          "id": "Su29d",
+          "x": 48,
+          "y": 188,
+          "name": "设置图标1",
+          "width": 26,
+          "height": 26,
+          "icon": "sun",
+          "library": "lucide",
+          "fill": "#FFFFFFFF"
+        },
+        {
+          "type": "text",
+          "id": "n8mrzd",
+          "x": 104,
+          "y": 184,
+          "name": "设置主文1",
+          "fill": "#FFFFFFFF",
+          "content": "屏幕亮度",
+          "fontFamily": "Inter",
+          "fontSize": 18,
+          "fontWeight": "700"
+        },
+        {
+          "type": "text",
+          "id": "M0UMD",
+          "x": 104,
+          "y": 210,
+          "name": "设置副文1",
+          "fill": "#CAD5E4FF",
+          "content": "调节屏幕亮度",
+          "fontFamily": "Inter",
+          "fontSize": 14,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "icon",
+          "id": "JJ72d",
+          "x": 420,
+          "y": 190,
+          "name": "进入1",
+          "width": 22,
+          "height": 22,
+          "icon": "chevron-right",
+          "library": "lucide",
+          "fill": "#FFFFFFFF"
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "qj1x8",
+      "x": 1000,
+      "y": 360,
+      "name": "页面5：WiFi设置页",
+      "clip": true,
+      "width": 480,
+      "height": 320,
+      "fill": {
+        "type": "gradient",
+        "gradientType": "radial",
+        "enabled": true,
+        "rotation": 0,
+        "size": {
+          "width": 1.2,
+          "height": 1.1
+        },
+        "colors": [
+          {
+            "color": "#06284AFF",
+            "position": 0
+          },
+          {
+            "color": "#020914FF",
+            "position": 0.62
+          },
+          {
+            "color": "#000308FF",
+            "position": 1
+          }
+        ],
+        "center": {
+          "y": 0.3
+        }
+      },
+      "cornerRadius": 8,
+      "stroke": "#426182AA",
+      "strokeWidth": 1,
+      "layout": "none",
+      "children": [
+        {
+          "type": "ellipse",
+          "id": "piwAy",
+          "x": 16,
+          "y": 16,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "C5ntoS",
+          "x": 69,
+          "y": 63,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "YqjlU",
+          "x": 122,
+          "y": 110,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "vp3oL",
+          "x": 175,
+          "y": 157,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "e0wgxd",
+          "x": 228,
+          "y": 204,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "k6gVtZ",
+          "x": 281,
+          "y": 251,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "qlvir",
+          "x": 334,
+          "y": 28,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "j15GY1",
+          "x": 387,
+          "y": 75,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "pZ6Ro",
+          "x": 440,
+          "y": 122,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "eEX9o",
+          "x": 53,
+          "y": 169,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "s46UE",
+          "x": 106,
+          "y": 216,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "UhCZW",
+          "x": 159,
+          "y": 263,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "XNOnh",
+          "x": 212,
+          "y": 40,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "lEatg",
+          "x": 265,
+          "y": 87,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "hRImB",
+          "x": 318,
+          "y": 134,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "xa4lv",
+          "x": 371,
+          "y": 181,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "riNkK",
+          "x": 424,
+          "y": 228,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "nh1Wb",
+          "x": 37,
+          "y": 275,
+          "name": "星点",
+          "opacity": 0.5,
+          "fill": "#168DEEFF",
+          "width": 1,
+          "height": 1
+        },
+        {
+          "type": "icon",
+          "id": "R4FEDw",
+          "x": 18,
+          "y": 20,
+          "name": "返回",
+          "width": 26,
+          "height": 26,
+          "icon": "chevron-left",
+          "library": "lucide",
+          "fill": "#FFFFFFFF"
+        },
+        {
+          "type": "text",
+          "id": "CeVZB",
+          "x": 226,
+          "y": 24,
+          "name": "标题",
+          "fill": "#FFFFFFFF",
+          "content": "WiFi 设置",
+          "fontFamily": "Inter",
+          "fontSize": 20,
+          "fontWeight": "700"
+        },
+        {
+          "type": "icon",
+          "id": "C4RT4",
+          "x": 440,
+          "y": 20,
+          "name": "刷新",
+          "width": 22,
+          "height": 22,
+          "icon": "refresh-cw",
+          "library": "lucide",
+          "fill": "#FFFFFFFF"
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": 8,
+          "id": "gHMZr",
+          "x": 18,
+          "y": 58,
+          "name": "已连接卡片",
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": 180,
+            "size": {
+              "height": 1
+            },
+            "colors": [
+              {
+                "color": "#112B46EE",
+                "position": 0
+              },
+              {
+                "color": "#06111DDD",
+                "position": 1
+              }
+            ]
+          },
+          "width": 444,
+          "height": 74,
+          "stroke": "#244B76AA",
+          "strokeWidth": 1
+        },
+        {
+          "type": "text",
+          "id": "O3ps7",
+          "x": 32,
+          "y": 70,
+          "name": "已连接",
+          "fill": "#CAD5E4FF",
+          "content": "已连接",
+          "fontFamily": "Inter",
+          "fontSize": 11,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "ellipse",
+          "id": "XArqv",
+          "x": 32,
+          "y": 92,
+          "name": "连接圆标",
+          "fill": "#1B74E8FF",
+          "width": 34,
+          "height": 34
+        },
+        {
+          "type": "icon",
+          "id": "i07Q5",
+          "x": 40,
+          "y": 100,
+          "name": "连接WiFi",
+          "width": 20,
+          "height": 20,
+          "icon": "wifi",
+          "library": "lucide",
+          "fill": "#FFFFFFFF"
+        },
+        {
+          "type": "text",
+          "id": "oJUS4",
+          "x": 82,
+          "y": 89,
+          "name": "连接名",
+          "fill": "#FFFFFFFF",
+          "content": "MyHome_5G",
+          "fontFamily": "Inter",
+          "fontSize": 15,
+          "fontWeight": "600"
+        },
+        {
+          "type": "text",
+          "id": "p3rKE",
+          "x": 82,
+          "y": 110,
+          "name": "连接IP",
+          "fill": "#D6DEEAFF",
+          "content": "192.168.1.100",
+          "fontFamily": "Inter",
+          "fontSize": 13,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "icon",
+          "id": "szmLn",
+          "x": 392,
+          "y": 100,
+          "name": "锁",
+          "width": 16,
+          "height": 16,
+          "icon": "lock",
+          "library": "lucide",
+          "fill": "#8FA0B8FF"
+        },
+        {
+          "type": "icon",
+          "id": "i1j88l",
+          "x": 430,
+          "y": 96,
+          "name": "信号",
+          "width": 24,
+          "height": 24,
+          "icon": "chart-no-axes-column-increasing",
+          "library": "lucide",
+          "fill": "#FFFFFFFF"
+        },
+        {
+          "type": "text",
+          "id": "o6iSD",
+          "x": 32,
+          "y": 142,
+          "name": "可用网络",
+          "fill": "#CAD5E4FF",
+          "content": "可用网络",
+          "fontFamily": "Inter",
+          "fontSize": 12,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": 8,
+          "id": "vFlJ2",
+          "x": 18,
+          "y": 162,
+          "name": "网络列表",
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": 180,
+            "size": {
+              "height": 1
+            },
+            "colors": [
+              {
+                "color": "#112B46EE",
+                "position": 0
+              },
+              {
+                "color": "#06111DDD",
+                "position": 1
+              }
+            ]
+          },
+          "width": 444,
+          "height": 136,
+          "stroke": "#244B76AA",
+          "strokeWidth": 1
+        },
+        {
+          "type": "icon",
+          "id": "gHKea",
+          "x": 36,
+          "y": 174,
+          "name": "网络WiFi0",
+          "width": 18,
+          "height": 18,
+          "icon": "wifi",
+          "library": "lucide",
+          "fill": "#FFFFFFFF"
+        },
+        {
+          "type": "text",
+          "id": "cLbEe",
+          "x": 76,
+          "y": 173,
+          "name": "网络名0",
+          "fill": "#FFFFFFFF",
+          "content": "Office_5G",
+          "fontFamily": "Inter",
+          "fontSize": 14,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "icon",
+          "id": "HMAIC",
+          "x": 392,
+          "y": 175,
+          "name": "网络锁0",
+          "width": 15,
+          "height": 15,
+          "icon": "lock",
+          "library": "lucide",
+          "fill": "#8FA0B8FF"
+        },
+        {
+          "type": "icon",
+          "id": "z7WSl",
+          "x": 430,
+          "y": 172,
+          "name": "网络信号0",
+          "width": 22,
+          "height": 22,
+          "icon": "chart-no-axes-column-increasing",
+          "library": "lucide",
+          "fill": "#FFFFFFFF"
+        },
+        {
+          "type": "line",
+          "id": "h7ZMli",
+          "x": 70,
+          "y": 198,
+          "name": "网络分割0",
+          "width": 372,
+          "height": 0,
+          "stroke": "#20364FFF",
+          "strokeWidth": 1
+        },
+        {
+          "type": "icon",
+          "id": "Iv6nf",
+          "x": 36,
+          "y": 198,
+          "name": "网络WiFi1",
+          "width": 18,
+          "height": 18,
+          "icon": "wifi",
+          "library": "lucide",
+          "fill": "#FFFFFFFF"
+        },
+        {
+          "type": "text",
+          "id": "RhfUB",
+          "x": 76,
+          "y": 197,
+          "name": "网络名1",
+          "fill": "#FFFFFFFF",
+          "content": "ChinaNet-7XJ3",
+          "fontFamily": "Inter",
+          "fontSize": 14,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "icon",
+          "id": "r8Jyb",
+          "x": 392,
+          "y": 199,
+          "name": "网络锁1",
+          "width": 15,
+          "height": 15,
+          "icon": "lock",
+          "library": "lucide",
+          "fill": "#8FA0B8FF"
+        },
+        {
+          "type": "icon",
+          "id": "WGBW3",
+          "x": 430,
+          "y": 196,
+          "name": "网络信号1",
+          "width": 22,
+          "height": 22,
+          "icon": "chart-no-axes-column-increasing",
+          "library": "lucide",
+          "fill": "#FFFFFFFF"
+        },
+        {
+          "type": "line",
+          "id": "QrZHS",
+          "x": 70,
+          "y": 222,
+          "name": "网络分割1",
+          "width": 372,
+          "height": 0,
+          "stroke": "#20364FFF",
+          "strokeWidth": 1
+        },
+        {
+          "type": "icon",
+          "id": "r4Ytb7",
+          "x": 36,
+          "y": 222,
+          "name": "网络WiFi2",
+          "width": 18,
+          "height": 18,
+          "icon": "wifi",
+          "library": "lucide",
+          "fill": "#FFFFFFFF"
+        },
+        {
+          "type": "text",
+          "id": "SlZDe",
+          "x": 76,
+          "y": 221,
+          "name": "网络名2",
+          "fill": "#FFFFFFFF",
+          "content": "TP-LINK_8F6E",
+          "fontFamily": "Inter",
+          "fontSize": 14,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "icon",
+          "id": "m2efN2",
+          "x": 392,
+          "y": 223,
+          "name": "网络锁2",
+          "width": 15,
+          "height": 15,
+          "icon": "lock",
+          "library": "lucide",
+          "fill": "#8FA0B8FF"
+        },
+        {
+          "type": "icon",
+          "id": "xkS7y",
+          "x": 430,
+          "y": 220,
+          "name": "网络信号2",
+          "width": 22,
+          "height": 22,
+          "icon": "chart-no-axes-column-increasing",
+          "library": "lucide",
+          "fill": "#FFFFFFFF"
+        },
+        {
+          "type": "line",
+          "id": "YggVc",
+          "x": 70,
+          "y": 246,
+          "name": "网络分割2",
+          "width": 372,
+          "height": 0,
+          "stroke": "#20364FFF",
+          "strokeWidth": 1
+        },
+        {
+          "type": "icon",
+          "id": "EMCrS",
+          "x": 36,
+          "y": 246,
+          "name": "网络WiFi3",
+          "width": 18,
+          "height": 18,
+          "icon": "wifi",
+          "library": "lucide",
+          "fill": "#FFFFFFFF"
+        },
+        {
+          "type": "text",
+          "id": "j81UBQ",
+          "x": 76,
+          "y": 245,
+          "name": "网络名3",
+          "fill": "#FFFFFFFF",
+          "content": "Guest_WiFi",
+          "fontFamily": "Inter",
+          "fontSize": 14,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "icon",
+          "id": "PFmr4",
+          "x": 430,
+          "y": 244,
+          "name": "网络信号3",
+          "width": 22,
+          "height": 22,
+          "icon": "chart-no-axes-column-increasing",
+          "library": "lucide",
+          "fill": "#FFFFFFFF"
+        },
+        {
+          "type": "line",
+          "id": "YFTCQ",
+          "x": 70,
+          "y": 270,
+          "name": "网络分割3",
+          "width": 372,
+          "height": 0,
+          "stroke": "#20364FFF",
+          "strokeWidth": 1
+        },
+        {
+          "type": "icon",
+          "id": "aCFcl",
+          "x": 36,
+          "y": 270,
+          "name": "网络WiFi4",
+          "width": 18,
+          "height": 18,
+          "icon": "wifi",
+          "library": "lucide",
+          "fill": "#FFFFFFFF"
+        },
+        {
+          "type": "text",
+          "id": "RKLY9",
+          "x": 76,
+          "y": 269,
+          "name": "网络名4",
+          "fill": "#FFFFFFFF",
+          "content": "CMCC-2.4G",
+          "fontFamily": "Inter",
+          "fontSize": 14,
+          "fontWeight": "normal"
+        },
+        {
+          "type": "icon",
+          "id": "xLR5f",
+          "x": 392,
+          "y": 271,
+          "name": "网络锁4",
+          "width": 15,
+          "height": 15,
+          "icon": "lock",
+          "library": "lucide",
+          "fill": "#8FA0B8FF"
+        },
+        {
+          "type": "icon",
+          "id": "XikHY",
+          "x": 430,
+          "y": 268,
+          "name": "网络信号4",
+          "width": 22,
+          "height": 22,
+          "icon": "chart-no-axes-column-increasing",
+          "library": "lucide",
+          "fill": "#FFFFFFFF"
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "gx9Pl",
+      "x": 0,
+      "y": 720,
+      "name": "页面6：菜单页",
+      "clip": true,
+      "width": 480,
+      "height": 320,
+      "fill": {
+        "type": "gradient",
+        "gradientType": "radial",
+        "enabled": true,
+        "rotation": 0,
+        "size": {
+          "width": 1.2,
+          "height": 1.1
+        },
+        "colors": [
+          {
+            "color": "#06284AFF",
+            "position": 0
+          },
+          {
+            "color": "#020914FF",
+            "position": 0.62
+          },
+          {
+            "color": "#000308FF",
+            "position": 1
+          }
+        ],
+        "center": {
+          "y": 0.3
+        }
+      },
+      "cornerRadius": 8,
+      "stroke": "#426182AA",
+      "strokeWidth": 1,
+      "layout": "none",
+      "children": [
+        {
+          "type": "line",
+          "id": "DCCRo",
+          "x": 22,
+          "y": 18,
+          "name": "背景电路线",
+          "width": 70,
+          "height": 0,
+          "stroke": "#126BCB66",
+          "strokeWidth": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "k8wxcQ",
+          "x": 28,
+          "y": 26,
+          "name": "背景节点",
+          "opacity": 0.85,
+          "fill": "#159FFFFF",
+          "width": 2,
+          "height": 2
+        },
+        {
+          "type": "line",
+          "id": "WFuV4",
+          "x": 65,
+          "y": 55,
+          "name": "背景电路线",
+          "rotation": 90,
+          "width": 42,
+          "height": 0,
+          "stroke": "#0B355F66",
+          "strokeWidth": 1
+        },
+        {
+          "type": "line",
+          "id": "jGzM7",
+          "x": 108,
+          "y": 92,
+          "name": "背景电路线",
+          "width": 70,
+          "height": 0,
+          "stroke": "#0B355F66",
+          "strokeWidth": 1
+        },
+        {
+          "type": "line",
+          "id": "KTGZa",
+          "x": 151,
+          "y": 129,
+          "name": "背景电路线",
+          "rotation": 90,
+          "width": 42,
+          "height": 0,
+          "stroke": "#126BCB66",
+          "strokeWidth": 1
+        },
+        {
+          "type": "line",
+          "id": "T4oFwJ",
+          "x": 194,
+          "y": 166,
+          "name": "背景电路线",
+          "width": 70,
+          "height": 0,
+          "stroke": "#0B355F66",
+          "strokeWidth": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "GBR1r",
+          "x": 272,
+          "y": 150,
+          "name": "背景节点",
+          "opacity": 0.85,
+          "fill": "#159FFFFF",
+          "width": 2,
+          "height": 2
+        },
+        {
+          "type": "line",
+          "id": "DokeL",
+          "x": 237,
+          "y": 203,
+          "name": "背景电路线",
+          "rotation": 90,
+          "width": 42,
+          "height": 0,
+          "stroke": "#0B355F66",
+          "strokeWidth": 1
+        },
+        {
+          "type": "line",
+          "id": "FkAyW",
+          "x": 280,
+          "y": 240,
+          "name": "背景电路线",
+          "width": 70,
+          "height": 0,
+          "stroke": "#126BCB66",
+          "strokeWidth": 1
+        },
+        {
+          "type": "line",
+          "id": "UDEFb",
+          "x": 323,
+          "y": 277,
+          "name": "背景电路线",
+          "rotation": 90,
+          "width": 42,
+          "height": 0,
+          "stroke": "#0B355F66",
+          "strokeWidth": 1
+        },
+        {
+          "type": "line",
+          "id": "S5vL60",
+          "x": 366,
+          "y": 54,
+          "name": "背景电路线",
+          "width": 70,
+          "height": 0,
+          "stroke": "#0B355F66",
+          "strokeWidth": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "iPKhK",
+          "x": 108,
+          "y": 28,
+          "name": "背景节点",
+          "opacity": 0.85,
+          "fill": "#159FFFFF",
+          "width": 2,
+          "height": 2
+        },
+        {
+          "type": "line",
+          "id": "YP2Da",
+          "x": 409,
+          "y": 91,
+          "name": "背景电路线",
+          "rotation": 90,
+          "width": 42,
+          "height": 0,
+          "stroke": "#126BCB66",
+          "strokeWidth": 1
+        },
+        {
+          "type": "line",
+          "id": "tgzfg",
+          "x": 40,
+          "y": 128,
+          "name": "背景电路线",
+          "width": 70,
+          "height": 0,
+          "stroke": "#0B355F66",
+          "strokeWidth": 1
+        },
+        {
+          "type": "line",
+          "id": "F357yY",
+          "x": 83,
+          "y": 165,
+          "name": "背景电路线",
+          "rotation": 90,
+          "width": 42,
+          "height": 0,
+          "stroke": "#0B355F66",
+          "strokeWidth": 1
+        },
+        {
+          "type": "line",
+          "id": "j6Cfp",
+          "x": 126,
+          "y": 202,
+          "name": "背景电路线",
+          "width": 70,
+          "height": 0,
+          "stroke": "#126BCB66",
+          "strokeWidth": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "wjEu2",
+          "x": 352,
+          "y": 152,
+          "name": "背景节点",
+          "opacity": 0.85,
+          "fill": "#159FFFFF",
+          "width": 2,
+          "height": 2
+        },
+        {
+          "type": "line",
+          "id": "NmmPl",
+          "x": 169,
+          "y": 239,
+          "name": "背景电路线",
+          "rotation": 90,
+          "width": 42,
+          "height": 0,
+          "stroke": "#0B355F66",
+          "strokeWidth": 1
+        },
+        {
+          "type": "line",
+          "id": "ToqkA",
+          "x": 212,
+          "y": 276,
+          "name": "背景电路线",
+          "width": 70,
+          "height": 0,
+          "stroke": "#0B355F66",
+          "strokeWidth": 1
+        },
+        {
+          "type": "line",
+          "id": "uUfVR",
+          "x": 255,
+          "y": 53,
+          "name": "背景电路线",
+          "rotation": 90,
+          "width": 42,
+          "height": 0,
+          "stroke": "#126BCB66",
+          "strokeWidth": 1
+        },
+        {
+          "type": "line",
+          "id": "JtTRe",
+          "x": 298,
+          "y": 90,
+          "name": "背景电路线",
+          "width": 70,
+          "height": 0,
+          "stroke": "#0B355F66",
+          "strokeWidth": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "N5UpFN",
+          "x": 188,
+          "y": 30,
+          "name": "背景节点",
+          "opacity": 0.85,
+          "fill": "#159FFFFF",
+          "width": 2,
+          "height": 2
+        },
+        {
+          "type": "line",
+          "id": "YXHwZ",
+          "x": 341,
+          "y": 127,
+          "name": "背景电路线",
+          "rotation": 90,
+          "width": 42,
+          "height": 0,
+          "stroke": "#0B355F66",
+          "strokeWidth": 1
+        },
+        {
+          "type": "line",
+          "id": "H5fH2A",
+          "x": 384,
+          "y": 164,
+          "name": "背景电路线",
+          "width": 70,
+          "height": 0,
+          "stroke": "#126BCB66",
+          "strokeWidth": 1
+        },
+        {
+          "type": "line",
+          "id": "t85D0",
+          "x": 427,
+          "y": 201,
+          "name": "背景电路线",
+          "rotation": 90,
+          "width": 42,
+          "height": 0,
+          "stroke": "#0B355F66",
+          "strokeWidth": 1
+        },
+        {
+          "type": "line",
+          "id": "sPTh0",
+          "x": 58,
+          "y": 238,
+          "name": "背景电路线",
+          "width": 70,
+          "height": 0,
+          "stroke": "#0B355F66",
+          "strokeWidth": 1
+        },
+        {
+          "type": "ellipse",
+          "id": "ZALyg",
+          "x": 432,
+          "y": 154,
+          "name": "背景节点",
+          "opacity": 0.85,
+          "fill": "#159FFFFF",
+          "width": 2,
+          "height": 2
+        },
+        {
+          "type": "line",
+          "id": "QvCTS",
+          "x": 101,
+          "y": 275,
+          "name": "背景电路线",
+          "rotation": 90,
+          "width": 42,
+          "height": 0,
+          "stroke": "#126BCB66",
+          "strokeWidth": 1
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": 8,
+          "id": "juoQZ",
+          "x": 18,
+          "y": 34,
+          "name": "菜单内容框",
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": 180,
+            "size": {
+              "height": 1
+            },
+            "colors": [
+              {
+                "color": "#031D35EE",
+                "position": 0
+              },
+              {
+                "color": "#020912EE",
+                "position": 1
+              }
+            ]
+          },
+          "width": 444,
+          "height": 250,
+          "stroke": "#244B76AA",
+          "strokeWidth": 1
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": 8,
+          "id": "S79T0",
+          "x": 32,
+          "y": 70,
+          "name": "菜单卡片0",
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": 180,
+            "size": {
+              "height": 1
+            },
+            "colors": [
+              {
+                "color": "#0B66C8FF",
+                "position": 0
+              },
+              {
+                "color": "#032C61FF",
+                "position": 1
+              }
+            ]
+          },
+          "width": 90,
+          "height": 142,
+          "stroke": "#149CFFFF",
+          "strokeWidth": 1
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": [
+            7,
+            7,
+            0,
+            0
+          ],
+          "id": "ZtkSm",
+          "x": 33,
+          "y": 71,
+          "name": "菜单卡高光0",
+          "fill": "#FFFFFF12",
+          "width": 88,
+          "height": 54
+        },
+        {
+          "type": "ellipse",
+          "id": "u3ALH",
+          "x": 81.8,
+          "y": 88,
+          "name": "菜单太阳",
+          "fill": "#FFD24AFF",
+          "width": 19.200000000000003,
+          "height": 19.200000000000003
+        },
+        {
+          "type": "line",
+          "id": "Td66Y",
+          "x": 91.4,
+          "y": 97.6,
+          "name": "菜单阳光",
+          "width": 6.720000000000001,
+          "height": 0,
+          "stroke": "#FFD24AFF",
+          "strokeWidth": 2,
+          "strokeLinecap": "round"
+        },
+        {
+          "type": "line",
+          "id": "O3XigQ",
+          "x": 91.4,
+          "y": 97.6,
+          "name": "菜单阳光",
+          "rotation": 45,
+          "width": 6.720000000000001,
+          "height": 0,
+          "stroke": "#FFD24AFF",
+          "strokeWidth": 2,
+          "strokeLinecap": "round"
+        },
+        {
+          "type": "line",
+          "id": "VLAKu",
+          "x": 91.4,
+          "y": 97.6,
+          "name": "菜单阳光",
+          "rotation": 90,
+          "width": 6.720000000000001,
+          "height": 0,
+          "stroke": "#FFD24AFF",
+          "strokeWidth": 2,
+          "strokeLinecap": "round"
+        },
+        {
+          "type": "line",
+          "id": "hasUP",
+          "x": 91.4,
+          "y": 97.6,
+          "name": "菜单阳光",
+          "rotation": 135,
+          "width": 6.720000000000001,
+          "height": 0,
+          "stroke": "#FFD24AFF",
+          "strokeWidth": 2,
+          "strokeLinecap": "round"
+        },
+        {
+          "type": "line",
+          "id": "Z4G9GY",
+          "x": 91.4,
+          "y": 97.6,
+          "name": "菜单阳光",
+          "rotation": 180,
+          "width": 6.720000000000001,
+          "height": 0,
+          "stroke": "#FFD24AFF",
+          "strokeWidth": 2,
+          "strokeLinecap": "round"
+        },
+        {
+          "type": "line",
+          "id": "J6VR0",
+          "x": 91.4,
+          "y": 97.6,
+          "name": "菜单阳光",
+          "rotation": 225,
+          "width": 6.720000000000001,
+          "height": 0,
+          "stroke": "#FFD24AFF",
+          "strokeWidth": 2,
+          "strokeLinecap": "round"
+        },
+        {
+          "type": "line",
+          "id": "gzrS6",
+          "x": 91.4,
+          "y": 97.6,
+          "name": "菜单阳光",
+          "rotation": 270,
+          "width": 6.720000000000001,
+          "height": 0,
+          "stroke": "#FFD24AFF",
+          "strokeWidth": 2,
+          "strokeLinecap": "round"
+        },
+        {
+          "type": "line",
+          "id": "bb0TP",
+          "x": 91.4,
+          "y": 97.6,
+          "name": "菜单阳光",
+          "rotation": 315,
+          "width": 6.720000000000001,
+          "height": 0,
+          "stroke": "#FFD24AFF",
+          "strokeWidth": 2,
+          "strokeLinecap": "round"
+        },
+        {
+          "type": "ellipse",
+          "id": "gI2wY",
+          "x": 53,
+          "y": 104.32,
+          "name": "菜单云左",
+          "fill": "#D9F0FFFF",
+          "width": 25.92,
+          "height": 16.799999999999997
+        },
+        {
+          "type": "ellipse",
+          "id": "D67FNX",
+          "x": 64.52,
+          "y": 94.72,
+          "name": "菜单云中",
+          "fill": "#F4FBFFFF",
+          "width": 26.400000000000002,
+          "height": 24.96
+        },
+        {
+          "type": "ellipse",
+          "id": "xIkpW",
+          "x": 78.92,
+          "y": 103.36,
+          "name": "菜单云右",
+          "fill": "#C8E4F6FF",
+          "width": 20.16,
+          "height": 16.32
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": 5.28,
+          "id": "a49x4",
+          "x": 57.8,
+          "y": 109.12,
+          "name": "菜单云底",
+          "fill": "#DDEFFBFF",
+          "width": 36.480000000000004,
+          "height": 10.56
+        },
+        {
+          "type": "text",
+          "id": "T6Ui8",
+          "x": 40,
+          "y": 150,
+          "name": "菜单主标题0",
+          "fill": "#FFFFFFFF",
+          "textGrowth": "fixed-width",
+          "width": 74,
+          "content": "天气",
+          "textAlign": "center",
+          "fontFamily": "Inter",
+          "fontSize": 20,
+          "fontWeight": "800"
+        },
+        {
+          "type": "text",
+          "id": "jiCtz",
+          "x": 40,
+          "y": 177,
+          "name": "菜单副标题0",
+          "fill": "#FFFFFFFF",
+          "textGrowth": "fixed-width",
+          "width": 74,
+          "content": "时钟",
+          "textAlign": "center",
+          "fontFamily": "Inter",
+          "fontSize": 18,
+          "fontWeight": "800"
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": 8,
+          "id": "l9IeN",
+          "x": 136,
+          "y": 70,
+          "name": "菜单卡片1",
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": 180,
+            "size": {
+              "height": 1
+            },
+            "colors": [
+              {
+                "color": "#008D8FFF",
+                "position": 0
+              },
+              {
+                "color": "#003A47FF",
+                "position": 1
+              }
+            ]
+          },
+          "width": 90,
+          "height": 142,
+          "stroke": "#1BDDE6FF",
+          "strokeWidth": 1
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": [
+            7,
+            7,
+            0,
+            0
+          ],
+          "id": "Z4i7W0",
+          "x": 137,
+          "y": 71,
+          "name": "菜单卡高光1",
+          "fill": "#FFFFFF12",
+          "width": 88,
+          "height": 54
+        },
+        {
+          "type": "ellipse",
+          "id": "Sxttx",
+          "x": 157,
+          "y": 104.32,
+          "name": "菜单云左",
+          "fill": "#D9F0FFFF",
+          "width": 25.92,
+          "height": 16.799999999999997
+        },
+        {
+          "type": "ellipse",
+          "id": "rM2Xv",
+          "x": 168.52,
+          "y": 94.72,
+          "name": "菜单云中",
+          "fill": "#F4FBFFFF",
+          "width": 26.400000000000002,
+          "height": 24.96
+        },
+        {
+          "type": "ellipse",
+          "id": "A6MQrs",
+          "x": 182.92000000000002,
+          "y": 103.36,
+          "name": "菜单云右",
+          "fill": "#C8E4F6FF",
+          "width": 20.16,
+          "height": 16.32
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": 5.28,
+          "id": "uw040",
+          "x": 161.8,
+          "y": 109.12,
+          "name": "菜单云底",
+          "fill": "#DDEFFBFF",
+          "width": 36.480000000000004,
+          "height": 10.56
+        },
+        {
+          "type": "path",
+          "id": "ojDuZ",
+          "x": 167.56,
+          "y": 125.44,
+          "name": "菜单雨滴",
+          "geometry": "M12 0c-7 8-10 13-10 19 0 7 4.7 12 10 12 5.3 0 10-5 10-12 0-6-3-11-10-19z",
+          "viewBox": [
+            0,
+            0,
+            24,
+            31
+          ],
+          "fill": "#30B6FFFF",
+          "width": 3.84,
+          "height": 5.76
+        },
+        {
+          "type": "path",
+          "id": "bf2GL",
+          "x": 174.28,
+          "y": 129.44,
+          "name": "菜单雨滴",
+          "geometry": "M12 0c-7 8-10 13-10 19 0 7 4.7 12 10 12 5.3 0 10-5 10-12 0-6-3-11-10-19z",
+          "viewBox": [
+            0,
+            0,
+            24,
+            31
+          ],
+          "fill": "#30B6FFFF",
+          "width": 3.84,
+          "height": 5.76
+        },
+        {
+          "type": "path",
+          "id": "k19fH",
+          "x": 181,
+          "y": 125.44,
+          "name": "菜单雨滴",
+          "geometry": "M12 0c-7 8-10 13-10 19 0 7 4.7 12 10 12 5.3 0 10-5 10-12 0-6-3-11-10-19z",
+          "viewBox": [
+            0,
+            0,
+            24,
+            31
+          ],
+          "fill": "#30B6FFFF",
+          "width": 3.84,
+          "height": 5.76
+        },
+        {
+          "type": "path",
+          "id": "p168QZ",
+          "x": 187.72,
+          "y": 129.44,
+          "name": "菜单雨滴",
+          "geometry": "M12 0c-7 8-10 13-10 19 0 7 4.7 12 10 12 5.3 0 10-5 10-12 0-6-3-11-10-19z",
+          "viewBox": [
+            0,
+            0,
+            24,
+            31
+          ],
+          "fill": "#30B6FFFF",
+          "width": 3.84,
+          "height": 5.76
+        },
+        {
+          "type": "text",
+          "id": "W78hUy",
+          "x": 144,
+          "y": 150,
+          "name": "菜单主标题1",
+          "fill": "#FFFFFFFF",
+          "textGrowth": "fixed-width",
+          "width": 74,
+          "content": "天气",
+          "textAlign": "center",
+          "fontFamily": "Inter",
+          "fontSize": 20,
+          "fontWeight": "800"
+        },
+        {
+          "type": "text",
+          "id": "alc9E",
+          "x": 144,
+          "y": 177,
+          "name": "菜单副标题1",
+          "fill": "#FFFFFFFF",
+          "textGrowth": "fixed-width",
+          "width": 74,
+          "content": "预报",
+          "textAlign": "center",
+          "fontFamily": "Inter",
+          "fontSize": 18,
+          "fontWeight": "800"
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": 8,
+          "id": "t5TkfO",
+          "x": 240,
+          "y": 70,
+          "name": "菜单卡片2",
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": 180,
+            "size": {
+              "height": 1
+            },
+            "colors": [
+              {
+                "color": "#A85A20FF",
+                "position": 0
+              },
+              {
+                "color": "#40200AFF",
+                "position": 1
+              }
+            ]
+          },
+          "width": 90,
+          "height": 142,
+          "stroke": "#FF8A23FF",
+          "strokeWidth": 1
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": [
+            7,
+            7,
+            0,
+            0
+          ],
+          "id": "tEjyp",
+          "x": 241,
+          "y": 71,
+          "name": "菜单卡高光2",
+          "fill": "#FFFFFF12",
+          "width": 88,
+          "height": 54
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": 8,
+          "id": "zwy05",
+          "x": 267,
+          "y": 90,
+          "name": "Claude图标底",
+          "fill": "#C56C24FF",
+          "width": 36,
+          "height": 36
+        },
+        {
+          "type": "text",
+          "id": "d0TkD7",
+          "x": 278,
+          "y": 94,
+          "name": "Claude字",
+          "fill": "#FFFFFFFF",
+          "content": "C",
+          "textAlign": "center",
+          "fontFamily": "Inter",
+          "fontSize": 26,
+          "fontWeight": "800"
+        },
+        {
+          "type": "text",
+          "id": "h82Qo",
+          "x": 248,
+          "y": 150,
+          "name": "菜单主标题2",
+          "fill": "#FFFFFFFF",
+          "textGrowth": "fixed-width",
+          "width": 74,
+          "content": "Claude Code",
+          "textAlign": "center",
+          "fontFamily": "Inter",
+          "fontSize": 13,
+          "fontWeight": "800"
+        },
+        {
+          "type": "text",
+          "id": "l2cQeK",
+          "x": 248,
+          "y": 177,
+          "name": "菜单副标题2",
+          "fill": "#FFFFFFFF",
+          "textGrowth": "fixed-width",
+          "width": 74,
+          "content": "消耗情况",
+          "textAlign": "center",
+          "fontFamily": "Inter",
+          "fontSize": 18,
+          "fontWeight": "800"
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": 8,
+          "id": "I0kCO0",
+          "x": 344,
+          "y": 70,
+          "name": "菜单卡片3",
+          "fill": {
+            "type": "gradient",
+            "gradientType": "linear",
+            "enabled": true,
+            "rotation": 180,
+            "size": {
+              "height": 1
+            },
+            "colors": [
+              {
+                "color": "#542AA4FF",
+                "position": 0
+              },
+              {
+                "color": "#1E1246FF",
+                "position": 1
+              }
+            ]
+          },
+          "width": 90,
+          "height": 142,
+          "stroke": "#925FFFFF",
+          "strokeWidth": 1
+        },
+        {
+          "type": "rectangle",
+          "cornerRadius": [
+            7,
+            7,
+            0,
+            0
+          ],
+          "id": "YgO3k",
+          "x": 345,
+          "y": 71,
+          "name": "菜单卡高光3",
+          "fill": "#FFFFFF12",
+          "width": 88,
+          "height": 54
+        },
+        {
+          "type": "icon",
+          "id": "u5qvL",
+          "x": 369,
+          "y": 88,
+          "name": "Codex图标",
+          "width": 42,
+          "height": 42,
+          "icon": "box",
+          "library": "lucide",
+          "fill": "#E9E1FFFF"
+        },
+        {
+          "type": "text",
+          "id": "tTC4b",
+          "x": 352,
+          "y": 150,
+          "name": "菜单主标题3",
+          "fill": "#FFFFFFFF",
+          "textGrowth": "fixed-width",
+          "width": 74,
+          "content": "Codex",
+          "textAlign": "center",
+          "fontFamily": "Inter",
+          "fontSize": 20,
+          "fontWeight": "800"
+        },
+        {
+          "type": "text",
+          "id": "dyXym",
+          "x": 352,
+          "y": 177,
+          "name": "菜单副标题3",
+          "fill": "#FFFFFFFF",
+          "textGrowth": "fixed-width",
+          "width": 74,
+          "content": "消耗情况",
+          "textAlign": "center",
+          "fontFamily": "Inter",
+          "fontSize": 18,
+          "fontWeight": "800"
+        },
+        {
+          "type": "ellipse",
+          "id": "cGqcs",
+          "x": 220,
+          "y": 268,
+          "name": "分页当前",
+          "fill": "#168DFFFF",
+          "width": 10,
+          "height": 10
+        },
+        {
+          "type": "ellipse",
+          "id": "zB1rs",
+          "x": 240,
+          "y": 270,
+          "name": "分页点1",
+          "fill": "#63758CFF",
+          "width": 8,
+          "height": 8
+        },
+        {
+          "type": "ellipse",
+          "id": "gqO7T",
+          "x": 258,
+          "y": 270,
+          "name": "分页点2",
+          "fill": "#63758CFF",
+          "width": 8,
+          "height": 8
+        }
+      ]
+    }
+  ]
+}
