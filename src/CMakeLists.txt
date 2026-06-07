@@ -12,6 +12,7 @@ idf_component_register(
         "app_wifi.c"
         "app_config.c"
         "app_httpd.c"
+        "app_time.c"
         "lvgl_port.c"
         ${UI_SRC}
     INCLUDE_DIRS

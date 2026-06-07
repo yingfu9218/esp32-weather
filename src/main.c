@@ -3,6 +3,7 @@
 #include "app_aht20.h"
 #include "app_wifi.h"
 #include "app_httpd.h"
+#include "app_time.h"
 #include "lvgl_port.h"
 
 static const char *TAG = "app";
@@ -21,6 +22,10 @@ void app_main(void)
     esp_err_t httpd_ret = app_httpd_start();
     if (httpd_ret != ESP_OK) {
         ESP_LOGE(TAG, "httpd start failed: %s", esp_err_to_name(httpd_ret));
+    }
+    esp_err_t time_ret = app_time_init();
+    if (time_ret != ESP_OK) {
+        ESP_LOGE(TAG, "time init failed: %s", esp_err_to_name(time_ret));
     }
     ESP_LOGI(TAG, "LVGL weather UI started");
 }
