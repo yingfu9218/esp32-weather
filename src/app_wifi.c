@@ -20,7 +20,7 @@
 #include "ui_data.h"
 
 #define APP_WIFI_SCAN_MAX 16
-#define APP_WIFI_UI_MAX 5
+#define APP_WIFI_UI_MAX WIFI_AP_LIST_MAX
 #define APP_WIFI_RETRY_MAX 2
 #define APP_WIFI_NVS_NAMESPACE "wifi_cfg"
 #define APP_WIFI_NVS_SSID "ssid"
@@ -69,6 +69,7 @@ static int s_net_observer_count;
 
 static void notify_net_observers(bool connected)
 {
+    ESP_LOGI(TAG, "notify net observers: connected=%d count=%d", connected ? 1 : 0, s_net_observer_count);
     for (int i = 0; i < s_net_observer_count; i++) {
         if (s_net_observers[i]) s_net_observers[i](connected);
     }
@@ -574,8 +575,19 @@ bool app_wifi_is_connected(void)
 
 void app_wifi_register_observer(void (*cb)(bool connected))
 {
+    bool call_now = false;
     if (cb && s_net_observer_count < WIFI_MAX_OBSERVERS) {
         s_net_observers[s_net_observer_count++] = cb;
+        state_lock();
+        call_now = s_connected;
+        state_unlock();
+        ESP_LOGI(TAG, "registered net observer: count=%d connected=%d",
+                 s_net_observer_count, call_now ? 1 : 0);
+    } else if (cb) {
+        ESP_LOGW(TAG, "net observer list full");
+    }
+    if (call_now) {
+        cb(true);
     }
 }
 

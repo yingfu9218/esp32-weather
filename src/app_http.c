@@ -1,25 +1,114 @@
 #include "app_http.h"
 
+#include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
+#include "esp_check.h"
 #include "esp_crt_bundle.h"
+#include "esp_heap_caps.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "miniz.h"
 
 static const char *TAG = "app_http";
+static SemaphoreHandle_t s_http_lock;
+static portMUX_TYPE s_http_lock_mux = portMUX_INITIALIZER_UNLOCKED;
 
-typedef struct { char *buf; size_t cap; size_t len; } accum_t;
+typedef struct {
+    char *buf;
+    size_t cap;
+    size_t len;
+    bool gzip;
+    bool overflow;
+} accum_t;
+
+static const uint8_t *gzip_payload(const uint8_t *buf, size_t len, size_t *payload_len)
+{
+    if (!buf || len < 18 || buf[0] != 0x1f || buf[1] != 0x8b || buf[2] != 8) return NULL;
+
+    uint8_t flg = buf[3];
+    size_t pos = 10;
+    if (flg & 0x04) {
+        if (pos + 2 > len) return NULL;
+        size_t xlen = (size_t)buf[pos] | ((size_t)buf[pos + 1] << 8);
+        pos += 2 + xlen;
+    }
+    if (flg & 0x08) {
+        while (pos < len && buf[pos++] != 0) {}
+    }
+    if (flg & 0x10) {
+        while (pos < len && buf[pos++] != 0) {}
+    }
+    if (flg & 0x02) pos += 2;
+    if (pos + 8 > len) return NULL;
+
+    *payload_len = len - pos - 8;  // gzip footer: CRC32 + ISIZE
+    return buf + pos;
+}
+
+static esp_err_t maybe_gunzip(accum_t *acc)
+{
+    if (!acc || acc->len == 0) return ESP_OK;
+    bool magic = acc->len >= 2 && (uint8_t)acc->buf[0] == 0x1f && (uint8_t)acc->buf[1] == 0x8b;
+    if (!acc->gzip && !magic) return ESP_OK;
+
+    size_t payload_len = 0;
+    const uint8_t *payload = gzip_payload((const uint8_t *)acc->buf, acc->len, &payload_len);
+    if (!payload) {
+        ESP_LOGW(TAG, "invalid gzip response");
+        return ESP_FAIL;
+    }
+
+    uint8_t *compressed = malloc(payload_len);
+    if (!compressed) return ESP_ERR_NO_MEM;
+    memcpy(compressed, payload, payload_len);
+
+    size_t out_len = tinfl_decompress_mem_to_mem(acc->buf, acc->cap - 1,
+                                                 compressed, payload_len,
+                                                 TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF);
+    free(compressed);
+    if (out_len == TINFL_DECOMPRESS_MEM_TO_MEM_FAILED) {
+        ESP_LOGW(TAG, "gzip inflate failed (%u bytes)", (unsigned)acc->len);
+        return ESP_FAIL;
+    }
+    acc->len = out_len;
+    acc->buf[acc->len] = '\0';
+    return ESP_OK;
+}
 
 static esp_err_t on_event(esp_http_client_event_t *evt)
 {
-    if (evt->event_id == HTTP_EVENT_ON_DATA) {
-        accum_t *a = (accum_t *)evt->user_data;
+    accum_t *a = (accum_t *)evt->user_data;
+    if (evt->event_id == HTTP_EVENT_ON_HEADER && a && evt->header_key && evt->header_value) {
+        if (strcasecmp(evt->header_key, "Content-Encoding") == 0 &&
+            strcasecmp(evt->header_value, "gzip") == 0) {
+            a->gzip = true;
+        }
+    } else if (evt->event_id == HTTP_EVENT_ON_DATA) {
         if (a && a->len + evt->data_len < a->cap) {
             memcpy(a->buf + a->len, evt->data, evt->data_len);
             a->len += evt->data_len;
+        } else if (a) {
+            a->overflow = true;
+            ESP_LOGW(TAG, "response too large for buffer");
+            return ESP_FAIL;
         }
     }
     return ESP_OK;
+}
+
+static esp_err_t ensure_http_lock(void)
+{
+    if (s_http_lock) return ESP_OK;
+
+    portENTER_CRITICAL(&s_http_lock_mux);
+    if (!s_http_lock) s_http_lock = xSemaphoreCreateMutex();
+    portEXIT_CRITICAL(&s_http_lock_mux);
+
+    return s_http_lock ? ESP_OK : ESP_ERR_NO_MEM;
 }
 
 esp_err_t app_http_fetch(const char *url, bool method_post,
@@ -28,7 +117,14 @@ esp_err_t app_http_fetch(const char *url, bool method_post,
                          char *out, size_t out_cap, size_t *out_len)
 {
     if (!url || !out || out_cap == 0) return ESP_ERR_INVALID_ARG;
+    ESP_RETURN_ON_ERROR(ensure_http_lock(), TAG, "http lock");
+    xSemaphoreTake(s_http_lock, portMAX_DELAY);
+
     accum_t acc = { .buf = out, .cap = out_cap, .len = 0 };
+    ESP_LOGI(TAG, "fetch %s, free_heap=%u largest_8bit=%u",
+             url,
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
 
     esp_http_client_config_t cfg = {
         .url = url,
@@ -40,7 +136,10 @@ esp_err_t app_http_fetch(const char *url, bool method_post,
         .buffer_size = 2048,
     };
     esp_http_client_handle_t cli = esp_http_client_init(&cfg);
-    if (!cli) return ESP_FAIL;
+    if (!cli) {
+        xSemaphoreGive(s_http_lock);
+        return ESP_FAIL;
+    }
 
     if (header_name && header_value) esp_http_client_set_header(cli, header_name, header_value);
     if (method_post) {
@@ -52,9 +151,30 @@ esp_err_t app_http_fetch(const char *url, bool method_post,
     int status = esp_http_client_get_status_code(cli);
     esp_http_client_cleanup(cli);
 
-    if (err != ESP_OK) { ESP_LOGW(TAG, "%s: %s", url, esp_err_to_name(err)); return err; }
-    if (status != 200) { ESP_LOGW(TAG, "%s: HTTP %d", url, status); return ESP_FAIL; }
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "%s: %s", url, esp_err_to_name(err));
+        xSemaphoreGive(s_http_lock);
+        return err;
+    }
+    if (status != 200) {
+        ESP_LOGW(TAG, "%s: HTTP %d", url, status);
+        xSemaphoreGive(s_http_lock);
+        return ESP_FAIL;
+    }
+    if (acc.overflow) {
+        ESP_LOGW(TAG, "%s: response truncated", url);
+        xSemaphoreGive(s_http_lock);
+        return ESP_ERR_NO_MEM;
+    }
     out[acc.len] = '\0';
+    err = maybe_gunzip(&acc);
+    if (err != ESP_OK) {
+        xSemaphoreGive(s_http_lock);
+        return err;
+    }
+    ESP_LOGI(TAG, "%s: HTTP %d, %u bytes%s", url, status, (unsigned)acc.len,
+             acc.gzip ? " (gzip decoded)" : "");
     if (out_len) *out_len = acc.len;
+    xSemaphoreGive(s_http_lock);
     return ESP_OK;
 }

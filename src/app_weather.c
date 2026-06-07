@@ -1,5 +1,6 @@
 #include "app_weather.h"
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,12 +13,13 @@
 #include "lvgl_port.h"
 #include "app_config.h"
 #include "app_http.h"
+#include "app_time.h"
 #include "app_wifi.h"
 #include "ui_data.h"
 
 #define QW_HOST "k636x8g66e.re.qweatherapi.com"
 #define QW_KEY  "489dfbdf94604d91a79eadc646757b64"
-#define HTTP_BUF 8192
+#define HTTP_BUF 4096
 #define REFRESH_PERIOD_MS (60 * 60 * 1000)
 
 static const char *TAG = "app_weather";
@@ -63,27 +65,42 @@ static const char *jstr(const cJSON *o, const char *k)
     return (it && cJSON_IsString(it) && it->valuestring) ? it->valuestring : "";
 }
 
-static void fetch_now(const char *region, char *buf)
+static bool fetch_now(const char *region, char *buf)
 {
     char url[160];
     snprintf(url, sizeof(url), "https://%s/v7/weather/now?location=%s", QW_HOST, region);
-    if (app_http_fetch(url, false, "X-QW-Api-Key", QW_KEY, NULL, buf, HTTP_BUF, NULL) != ESP_OK) return;
+    esp_err_t err = app_http_fetch(url, false, "X-QW-Api-Key", QW_KEY, NULL, buf, HTTP_BUF, NULL);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "weather now fetch failed: %s", esp_err_to_name(err));
+        return false;
+    }
     cJSON *root = cJSON_Parse(buf);
     const cJSON *now = root ? cJSON_GetObjectItem(root, "now") : NULL;
+    bool ok = false;
     if (now) {
         int code = atoi(jstr(now, "icon"));
         push_now(jstr(now, "text"), map_icon(code));
+        ESP_LOGI(TAG, "weather now updated: %s icon=%d", jstr(now, "text"), code);
+        ok = true;
+    } else {
+        ESP_LOGW(TAG, "weather now parse failed");
     }
     cJSON_Delete(root);
+    return ok;
 }
 
-static void fetch_3d(const char *region, char *buf)
+static bool fetch_3d(const char *region, char *buf)
 {
     char url[160];
     snprintf(url, sizeof(url), "https://%s/v7/weather/3d?location=%s", QW_HOST, region);
-    if (app_http_fetch(url, false, "X-QW-Api-Key", QW_KEY, NULL, buf, HTTP_BUF, NULL) != ESP_OK) return;
+    esp_err_t err = app_http_fetch(url, false, "X-QW-Api-Key", QW_KEY, NULL, buf, HTTP_BUF, NULL);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "weather 3d fetch failed: %s", esp_err_to_name(err));
+        return false;
+    }
     cJSON *root = cJSON_Parse(buf);
     const cJSON *daily = root ? cJSON_GetObjectItem(root, "daily") : NULL;
+    bool ok = false;
     if (cJSON_IsArray(daily)) {
         const char *names[3] = {"今天", "明天", "后天"};
         for (int i = 0; i < 3; i++) {
@@ -100,46 +117,77 @@ static void fetch_3d(const char *region, char *buf)
             snprintf(x->humidity, sizeof(x->humidity), "%s%%", jstr(d, "humidity"));
         }
         push_forecast();
+        ESP_LOGI(TAG, "weather forecast updated for region %s", region);
+        ok = true;
+    } else {
+        ESP_LOGW(TAG, "weather 3d parse failed");
     }
     cJSON_Delete(root);
+    return ok;
 }
 
-static void do_refresh(void)
+static bool do_refresh(void)
 {
-    if (!app_wifi_is_connected()) return;
+    if (!app_wifi_is_connected()) {
+        ESP_LOGW(TAG, "wifi not connected, skip weather refresh");
+        return false;
+    }
+    if (!app_time_is_synced()) {
+        ESP_LOGW(TAG, "time not synced, skip weather refresh");
+        return false;
+    }
     app_config_t cfg;
     if (app_config_load(&cfg) != ESP_OK || cfg.weather_region[0] == '\0') {
         ESP_LOGW(TAG, "no region configured, skip");
-        return;
+        return false;
     }
     char *buf = malloc(HTTP_BUF);
-    if (!buf) return;
-    fetch_now(cfg.weather_region, buf);
-    fetch_3d(cfg.weather_region, buf);
+    if (!buf) {
+        ESP_LOGW(TAG, "weather buffer alloc failed: %u bytes", (unsigned)HTTP_BUF);
+        return false;
+    }
+    ESP_LOGI(TAG, "refresh weather region=%s", cfg.weather_region);
+    bool now_ok = fetch_now(cfg.weather_region, buf);
+    bool fc_ok = fetch_3d(cfg.weather_region, buf);
     free(buf);
+    return now_ok && fc_ok;
 }
 
 static void weather_task(void *arg)
 {
     (void)arg;
     while (1) {
-        do_refresh();
-        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(REFRESH_PERIOD_MS));
+        bool fetched = do_refresh();
+        uint32_t wait_ms = fetched ? REFRESH_PERIOD_MS : 10000;
+        ESP_LOGI(TAG, "weather task wait: fetched=%d wait_ms=%u",
+                 fetched ? 1 : 0, (unsigned)wait_ms);
+        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(wait_ms));
+        ESP_LOGI(TAG, "weather task woke");
     }
 }
 
 static void on_net(bool connected) { if (connected) app_weather_notify(); }
 static void on_config_changed(void) { app_weather_notify(); }
+static void on_time_synced(void) { app_weather_notify(); }
 
 void app_weather_notify(void)
 {
-    if (s_task) xTaskNotifyGive(s_task);
+    if (s_task) {
+        ESP_LOGI(TAG, "notify weather task");
+        xTaskNotifyGive(s_task);
+    } else {
+        ESP_LOGW(TAG, "weather task not ready, notify ignored");
+    }
 }
 
 esp_err_t app_weather_init(void)
 {
+    BaseType_t ret = xTaskCreate(weather_task, "app_weather", 16384, NULL, 3, &s_task);
+    if (ret != pdPASS) return ESP_ERR_NO_MEM;
+
     app_wifi_register_observer(on_net);
+    app_time_register_sync_observer(on_time_synced);
     app_config_register_observer(on_config_changed);
-    BaseType_t ret = xTaskCreate(weather_task, "app_weather", 8192, NULL, 3, &s_task);
-    return ret == pdPASS ? ESP_OK : ESP_ERR_NO_MEM;
+    app_weather_notify();
+    return ESP_OK;
 }

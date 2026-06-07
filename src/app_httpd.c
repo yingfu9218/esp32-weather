@@ -120,6 +120,7 @@ static esp_err_t config_post(httpd_req_t *req)
     cJSON_Delete(root);
 
     esp_err_t err = app_config_save(&cfg);
+    ESP_LOGI(TAG, "POST /api/config -> %s", err == ESP_OK ? "ok" : esp_err_to_name(err));
     httpd_resp_set_type(req, "application/json");
     httpd_resp_sendstr(req, err == ESP_OK ? "{\"ok\":true}" : "{\"ok\":false}");
     return ESP_OK;

@@ -209,7 +209,8 @@ async function saveSettings() {
       headers: { "content-type": "application/json", "X-Web-Key": SECRET },
       body: JSON.stringify(body)
     });
-    alert(r.ok ? "保存成功" : "保存失败");
+    const result = await r.json().catch(() => ({ ok: false }));
+    alert(r.ok && result.ok ? "保存成功" : "保存失败");
   } catch (e) { alert("网络错误"); }
 }
 </script>

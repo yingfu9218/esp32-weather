@@ -16,6 +16,12 @@
 
 static const char *TAG = "app_time";
 static bool s_sntp_started;
+static bool s_time_synced;
+static TaskHandle_t s_sntp_task;
+
+#define TIME_MAX_OBSERVERS 4
+static void (*s_sync_observers[TIME_MAX_OBSERVERS])(void);
+static int s_sync_observer_count;
 
 static const char *const WEEKDAYS[7] = {
     "星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"
@@ -30,10 +36,24 @@ static void time_async_cb(void *arg)
     ui_clock_time_update(s_strs.date, s_strs.week, s_strs.tstr);
 }
 
-static void start_sntp_once(bool connected)
+static void notify_sync_observers(void)
 {
-    if (!connected || s_sntp_started) return;
-    s_sntp_started = true;
+    for (int i = 0; i < s_sync_observer_count; i++) {
+        if (s_sync_observers[i]) s_sync_observers[i]();
+    }
+}
+
+static void mark_time_synced(void)
+{
+    if (s_time_synced) return;
+    s_time_synced = true;
+    ESP_LOGI(TAG, "time synced");
+    notify_sync_observers();
+}
+
+static void sntp_task(void *arg)
+{
+    (void)arg;
     esp_sntp_config_t cfg = ESP_NETIF_SNTP_DEFAULT_CONFIG("ntp.aliyun.com");
     esp_netif_sntp_init(&cfg);
     setenv("TZ", "CST-8", 1);
@@ -41,7 +61,21 @@ static void start_sntp_once(bool connected)
     if (esp_netif_sntp_sync_wait(pdMS_TO_TICKS(10000)) != ESP_OK) {
         ESP_LOGW(TAG, "SNTP sync timeout (will keep retrying in bg)");
     } else {
-        ESP_LOGI(TAG, "SNTP synced");
+        mark_time_synced();
+    }
+    s_sntp_task = NULL;
+    vTaskDelete(NULL);
+}
+
+static void start_sntp_once(bool connected)
+{
+    BaseType_t ret;
+    if (!connected || s_sntp_started) return;
+    s_sntp_started = true;
+    ret = xTaskCreate(sntp_task, "app_sntp", 4096, NULL, 2, &s_sntp_task);
+    if (ret != pdPASS) {
+        s_sntp_started = false;
+        ESP_LOGW(TAG, "SNTP task create failed");
     }
 }
 
@@ -52,6 +86,9 @@ static void time_task(void *arg)
         time_t now = time(NULL);
         struct tm tm;
         localtime_r(&now, &tm);
+        if (!s_time_synced && tm.tm_year + 1900 >= 2024) {
+            mark_time_synced();
+        }
         snprintf(s_strs.date, sizeof(s_strs.date), "%d年%d月%d日",
                  tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
         strncpy(s_strs.week, WEEKDAYS[tm.tm_wday % 7], sizeof(s_strs.week) - 1);
@@ -70,4 +107,17 @@ esp_err_t app_time_init(void)
     if (app_wifi_is_connected()) start_sntp_once(true);
     BaseType_t ret = xTaskCreate(time_task, "app_time", 4096, NULL, 2, NULL);
     return ret == pdPASS ? ESP_OK : ESP_ERR_NO_MEM;
+}
+
+bool app_time_is_synced(void)
+{
+    return s_time_synced;
+}
+
+void app_time_register_sync_observer(void (*cb)(void))
+{
+    if (cb && s_sync_observer_count < TIME_MAX_OBSERVERS) {
+        s_sync_observers[s_sync_observer_count++] = cb;
+        if (s_time_synced) cb();
+    }
 }

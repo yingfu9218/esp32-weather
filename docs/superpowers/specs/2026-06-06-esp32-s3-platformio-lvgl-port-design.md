@@ -9,13 +9,7 @@
 
 只修改当前项目。`/Users/yingfu/esp32-test` 只作为参考源，不写入、不覆盖。
 
-保留当前 PC SDL 模拟器工程，用于本地 UI 调整:
-
-```text
-CMakeLists.txt
-sim/main.c
-build/weather_sim
-```
+用户后续确认不需要保留 PC SDL 模拟器。本阶段把当前项目根目录转为 ESP32-S3 PlatformIO / ESP-IDF 工程入口。`sim/` 可继续留在目录中作为历史文件，但不会参与构建。
 
 新增 ESP32-S3 PlatformIO 工程入口:
 
@@ -187,13 +181,13 @@ board_build.flash_size = 8MB
 board_build.partitions = partitions.csv
 ```
 
-分区沿用参考项目:
+当前 UI 含多张全屏图片和字体 C 数组，1MB app 分区不够。当前项目使用 8MB flash，第一版分区给 app 预留 6MB:
 
 ```csv
 nvs,      data, nvs,     0x9000,   0x6000,
 phy_init, data, phy,     0xf000,   0x1000,
-factory,  app,  factory, 0x10000,  0x100000,
-spiffs,   data, spiffs,  0x110000, 0x2F0000,
+factory,  app,  factory, 0x10000,  0x600000,
+spiffs,   data, spiffs,  0x610000, 0x1F0000,
 ```
 
 ## 8. 构建边界
@@ -229,11 +223,7 @@ ESP-IDF 端需要自己的 LVGL 配置。优先复用根目录 `lv_conf.h`，并
 5. 子页面左上返回按钮可返回正确父页面。
 6. 触摸坐标方向正确；若不正确，只调整触摸方向宏。
 
-PC 端 SDL 模拟器仍应可构建:
-
-```bash
-cmake --build build -j
-```
+PC 端 SDL 模拟器不作为本阶段验收目标。
 
 ## 10. 非目标
 

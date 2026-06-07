@@ -1,5 +1,6 @@
 #include "ui_page4_claude.h"
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 
@@ -11,6 +12,9 @@
 
 static lv_obj_t *l_upd, *l_dlabel, *l_dcost, *b_daily, *l_dpct;
 static lv_obj_t *l_mname, *l_mcost, *b_model, *l_mpct, *l_rh, *l_rhp, *l_rw, *l_rwd, *l_rwp;
+static lv_timer_t *s_update_timer;
+static uint32_t s_last_update_tick;
+static bool s_has_update;
 
 static lv_obj_t *bar(lv_obj_t *p, int x, int y, int w, int h) {
     lv_obj_t *b = lv_bar_create(p);
@@ -23,6 +27,29 @@ static lv_obj_t *bar(lv_obj_t *p, int x, int y, int w, int h) {
     lv_obj_set_style_radius(b, 5, LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(b, lv_color_hex(0x11D977), LV_PART_INDICATOR);
     return b;
+}
+
+static void update_elapsed_label(void) {
+    char t[40];
+    if (!l_upd) return;
+    if (!s_has_update) {
+        lv_label_set_text(l_upd, "更新：--");
+        return;
+    }
+    uint32_t sec = lv_tick_elaps(s_last_update_tick) / 1000;
+    if (sec < 60) {
+        snprintf(t, sizeof t, "更新：%lu 秒前", (unsigned long)sec);
+    } else if (sec < 3600) {
+        snprintf(t, sizeof t, "更新：%lu 分钟前", (unsigned long)(sec / 60));
+    } else {
+        snprintf(t, sizeof t, "更新：%lu 小时前", (unsigned long)(sec / 3600));
+    }
+    lv_label_set_text(l_upd, t);
+}
+
+static void update_timer_cb(lv_timer_t *timer) {
+    (void)timer;
+    update_elapsed_label();
 }
 
 void ui_claude_update(claude_usage_t *d) {
@@ -49,7 +76,7 @@ void ui_claude_update(claude_usage_t *d) {
 
 void ui_claude_usage_update(const char *daily_cost, int daily_pct,
                             const char *week_cost, int week_pct,
-                            const char *update_str) {
+                            int window_pct, const char *week_date) {
     char t[40];
     if (l_dcost) lv_label_set_text(l_dcost, daily_cost);
     if (b_daily) lv_bar_set_value(b_daily, daily_pct, LV_ANIM_OFF);
@@ -57,7 +84,12 @@ void ui_claude_usage_update(const char *daily_cost, int daily_pct,
     if (l_mcost) lv_label_set_text(l_mcost, week_cost);
     if (b_model) lv_bar_set_value(b_model, week_pct, LV_ANIM_OFF);
     if (l_mpct) { snprintf(t, sizeof t, "%d%%", week_pct); lv_label_set_text(l_mpct, t); }
-    if (l_upd && update_str) lv_label_set_text(l_upd, update_str);
+    if (l_rhp) { snprintf(t, sizeof t, "%d%%", window_pct); lv_label_set_text(l_rhp, t); }
+    if (l_rwd && week_date) lv_label_set_text(l_rwd, week_date);
+    if (l_rwp) { snprintf(t, sizeof t, "%d%%", week_pct); lv_label_set_text(l_rwp, t); }
+    s_last_update_tick = lv_tick_get();
+    s_has_update = true;
+    update_elapsed_label();
 }
 
 static void claude_screen_event_cb(lv_event_t *e) {
@@ -100,9 +132,10 @@ lv_obj_t *ui_page4_claude_create(void) {
     ui_hotzone(s, 430, 8, 40, 40, claude_refresh_cb, NULL);   // 右上角刷新图标热区
     lv_obj_add_event_cb(s, claude_screen_event_cb, LV_EVENT_SCREEN_LOADED, NULL);
     lv_obj_add_event_cb(s, claude_screen_event_cb, LV_EVENT_SCREEN_UNLOADED, NULL);
-    claude_usage_t demo = {"更新：27 秒前", "每日费用限制", "$18.3220 /$40.00", 46,
-                           "Claude 模型周费用限制", "$73.1017 / $150.00", 49,
-                           "5 小时", 99, "1 周", "6月5日", 81};
+    if (!s_update_timer) s_update_timer = lv_timer_create(update_timer_cb, 1000, NULL);
+    claude_usage_t demo = {"更新：--", "每日费用限制", "--", 0,
+                           "Claude 模型周费用限制", "--", 0,
+                           "5 小时", 0, "1 周", "--", 0};
     ui_claude_update(&demo);
     return s;
 }

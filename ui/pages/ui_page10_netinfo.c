@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 
+#include "app_wifi.h"
 #include "../assets/ui_assets.h"
 #include "../ui.h"
 #include "../ui_data.h"
@@ -31,7 +32,6 @@ lv_obj_t *ui_page10_netinfo_create(void) {
         v[i] = ui_label(s, "", 312, y[i], 130, &font_ui_16_500, C_TXT, LV_TEXT_ALIGN_LEFT);
     }
     ui_hotzone(s, 18, 14, 36, 40, ui_back_cb, (void *)(intptr_t)10);
-    netinfo_t demo = {"MyHome_5G", "192.168.1.100", "192.168.1.1", "255.255.255.0", "192.168.1.1"};
-    ui_netinfo_update(&demo);
+    app_wifi_refresh_netinfo_ui();
     return s;
 }

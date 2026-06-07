@@ -15,6 +15,7 @@ ICON = ["icon_back","icon_refresh","icon_location","icon_drop","icon_calendar",
         "icon_wifi_small","icon_wifi_connected","icon_menu_clock","icon_menu_forecast",
         "icon_menu_claude","icon_menu_settings","icon_menu_host","icon_settings_wifi",
         "icon_settings_sun","icon_settings_info","icon_settings_network",
+        "icon_settings_service",
         "icon_wx_sunny","icon_wx_partly","icon_wx_cloudy","icon_wx_rain",
         "icon_wx_thunder","icon_wx_snow"]
 

@@ -31,17 +31,17 @@ lv_obj_t *ui_page1_menu_create(void) {
     ui_img(s, &icon_menu_forecast, 141, 57);
     ui_img(s, &icon_menu_claude, 246, 57);
     ui_img(s, &icon_menu_settings, 351, 57);
-    ui_img(s, &icon_menu_host, 199, 203);
+    ui_img(s, &icon_menu_host, 38, 203);
     ui_label(s, "天气时钟", 39, 149, 82, &font_ui_16_700, C_TXT, LV_TEXT_ALIGN_CENTER);
     ui_label(s, "天气预报", 143, 149, 82, &font_ui_16_700, C_TXT, LV_TEXT_ALIGN_CENTER);
     ui_label(s, "Claude Code", 246, 149, 87, &font_ui_13_700, C_TXT, LV_TEXT_ALIGN_CENTER);
     ui_label(s, "消耗", 246, 171, 87, &font_ui_17_700, C_TXT, LV_TEXT_ALIGN_CENTER);
     ui_label(s, "设置首页", 351, 149, 87, &font_ui_16_700, C_TXT, LV_TEXT_ALIGN_CENTER);
-    ui_label(s, "主机监控", 199, 285, 83, &font_ui_16_700, C_TXT, LV_TEXT_ALIGN_CENTER);
+    ui_label(s, "主机监控", 39, 285, 83, &font_ui_16_700, C_TXT, LV_TEXT_ALIGN_CENTER);
     ui_hotzone(s, 38, 57, 86, 116, entry_cb, (void *)(intptr_t)2);
     ui_hotzone(s, 141, 57, 87, 116, entry_cb, (void *)(intptr_t)3);
     ui_hotzone(s, 246, 57, 87, 128, entry_cb, (void *)(intptr_t)4);
     ui_hotzone(s, 351, 57, 87, 116, entry_cb, (void *)(intptr_t)5);
-    ui_hotzone(s, 199, 203, 83, 100, entry_cb, (void *)(intptr_t)9);
+    ui_hotzone(s, 38, 203, 86, 100, entry_cb, (void *)(intptr_t)9);
     return s;
 }

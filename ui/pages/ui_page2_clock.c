@@ -81,7 +81,7 @@ lv_obj_t *ui_page2_clock_create(void) {
     l_hum = ui_label(s, "", 382, 224, 70, &font_ui_26_700, C_TXT, LV_TEXT_ALIGN_LEFT);
     ui_label(s, "湿度", 382, 262, 52, &font_ui_16_600, C_TXT, LV_TEXT_ALIGN_LEFT);
     ui_hotzone(s, 12, 14, 38, 40, ui_back_cb, (void *)(intptr_t)2);
-    weather_clock_data_t demo = {"深圳市", "2025年5月20日", "星期二", "10:30:45", "多云", WX_PARTLY, 26, 27, 68, 4};
+    weather_clock_data_t demo = {"广州市", "2025年5月20日", "星期二", "10:30:45", "多云", WX_PARTLY, 26, 27, 68, 4};
     ui_clock_update(&demo);
     return s;
 }

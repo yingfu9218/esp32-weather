@@ -1,5 +1,21 @@
-build/
-tools/fonts/
-*.ppm
+# OS/editor metadata
 .DS_Store
+.vscode/
+.idea/
+*.code-workspace
+
+# Build outputs and local caches
+build/
+.pio/
+*.ppm
+*.log
+__pycache__/
+.pytest_cache/
+
+# Downloaded dependencies and generated helper inputs
 third_party/
+managed_components/
+tools/fonts/
+
+# Local session/history files
+history.txt

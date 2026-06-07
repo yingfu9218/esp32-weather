@@ -87,7 +87,14 @@ esp_err_t app_config_save(const app_config_t *in)
     if (err == ESP_OK) err = nvs_set_str(h, K_HOST_IP, in->host_ip);
     if (err == ESP_OK) err = nvs_commit(h);
     nvs_close(h);
-    if (err == ESP_OK) notify_observers();
+    if (err == ESP_OK) {
+        ESP_LOGI(TAG, "saved config: region='%s' domain='%s' appid_len=%u host='%s'",
+                 in->weather_region, in->claude_domain,
+                 (unsigned)strlen(in->claude_appid), in->host_ip);
+        notify_observers();
+    } else {
+        ESP_LOGW(TAG, "save config failed: %s", esp_err_to_name(err));
+    }
     return err;
 }
 

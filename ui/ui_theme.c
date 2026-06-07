@@ -2,6 +2,8 @@
 
 void ui_screen_base(lv_obj_t *screen) {
     lv_obj_remove_style_all(screen);
+    lv_obj_remove_flag(screen, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollbar_mode(screen, LV_SCROLLBAR_MODE_OFF);
     lv_obj_set_style_bg_color(screen, C_BG, 0);
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
 }

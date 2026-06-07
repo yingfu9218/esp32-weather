@@ -2,25 +2,62 @@
 
 #include <stdint.h>
 
+#include "app_wifi.h"
 #include "../assets/ui_assets.h"
 #include "../ui.h"
 #include "../ui_data.h"
 #include "../ui_fonts.h"
 #include "../ui_theme.h"
 
-static lv_obj_t *l_cssid, *l_cip, *l_name[5];
+#define AP_ROW_H 27
+#define AP_ROW_W 430
+
+static lv_obj_t *l_cssid, *l_cip, *i_clock, *i_csignal, *s_ap_list;
 
 static void row_cb(lv_event_t *e) {
+    int index = (int)(intptr_t)lv_event_get_user_data(e);
+    app_wifi_select_ap(index);
+}
+
+static void build_ap_rows(wifi_settings_t *d) {
+    lv_obj_clean(s_ap_list);
+    int count = d->list_count;
+    if (count > WIFI_AP_LIST_MAX) count = WIFI_AP_LIST_MAX;
+    for (int i = 0; i < count; i++) {
+        lv_obj_t *row = lv_obj_create(s_ap_list);
+        lv_obj_remove_style_all(row);
+        lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_pos(row, 0, i * AP_ROW_H);
+        lv_obj_set_size(row, AP_ROW_W, AP_ROW_H);
+        lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(row, row_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+
+        ui_img_size(row, &icon_wifi_small, 15, 3, 22, 22);
+        ui_label(row, d->list[i].ssid, 56, 7, 290, &font_ui_14_500, C_TXT, LV_TEXT_ALIGN_LEFT);
+        if (d->list[i].locked) ui_img_size(row, &icon_lock, 362, 4, 18, 18);
+        if (d->list[i].signal > 0) ui_img_size(row, &icon_signal, 398, 3, 26, 24);
+    }
+}
+
+static void refresh_cb(lv_event_t *e) {
     (void)e;
-    ui_nav_to(7);
+    app_wifi_scan();
+}
+
+static void screen_loaded_cb(lv_event_t *e) {
+    (void)e;
+    app_wifi_refresh_ui();
+    app_wifi_scan();
 }
 
 void ui_wifi_update(wifi_settings_t *d) {
     lv_label_set_text(l_cssid, d->ssid);
     lv_label_set_text(l_cip, d->ip);
-    for (int i = 0; i < 5; i++) {
-        lv_label_set_text(l_name[i], i < d->list_count ? d->list[i].ssid : "");
-    }
+    if (d->locked) lv_obj_clear_flag(i_clock, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(i_clock, LV_OBJ_FLAG_HIDDEN);
+    if (d->signal > 0) lv_obj_clear_flag(i_csignal, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(i_csignal, LV_OBJ_FLAG_HIDDEN);
+    build_ap_rows(d);
 }
 
 lv_obj_t *ui_page6_wifi_create(void) {
@@ -35,25 +72,22 @@ lv_obj_t *ui_page6_wifi_create(void) {
     ui_img_size(s, &icon_wifi_connected, 33, 82, 38, 38);
     l_cssid = ui_label(s, "", 82, 89, 150, &font_ui_15_500, C_TXT, LV_TEXT_ALIGN_LEFT);
     l_cip = ui_label(s, "", 82, 110, 150, &font_ui_13_500, C_TXT3, LV_TEXT_ALIGN_LEFT);
-    ui_img_size(s, &icon_lock, 390, 90, 20, 20);
-    ui_img_size(s, &icon_signal, 426, 88, 28, 28);
+    i_clock = ui_img_size(s, &icon_lock, 390, 90, 20, 20);
+    i_csignal = ui_img_size(s, &icon_signal, 426, 88, 28, 28);
     ui_label(s, "可用网络", 32, 142, 80, &font_ui_12_500, C_TXT2, LV_TEXT_ALIGN_LEFT);
-    int ry[5] = {166, 190, 214, 238, 262};
-    for (int i = 0; i < 5; i++) {
-        ui_img_size(s, &icon_wifi_small, 35, ry[i], 22, 22);
-        l_name[i] = ui_label(s, "", 76, ry[i] + 4, 170, &font_ui_14_500, C_TXT, LV_TEXT_ALIGN_LEFT);
-        ui_img_size(s, &icon_lock, 390, ry[i], 18, 18);
-        ui_img_size(s, &icon_signal, 427, ry[i] - 1, 26, 24);
-        ui_hotzone(s, 28, ry[i] - 6, 424, 24, row_cb, NULL);
-    }
+    s_ap_list = lv_obj_create(s);
+    lv_obj_remove_style_all(s_ap_list);
+    lv_obj_set_pos(s_ap_list, 22, 164);
+    lv_obj_set_size(s_ap_list, AP_ROW_W + 6, 140);
+    lv_obj_set_scroll_dir(s_ap_list, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(s_ap_list, LV_SCROLLBAR_MODE_AUTO);
+    lv_obj_set_style_width(s_ap_list, 4, LV_PART_SCROLLBAR);
+    lv_obj_set_style_radius(s_ap_list, 2, LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_color(s_ap_list, C_TXT3, LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_opa(s_ap_list, LV_OPA_50, LV_PART_SCROLLBAR);
     ui_hotzone(s, 18, 14, 36, 40, ui_back_cb, (void *)(intptr_t)6);
-    wifi_settings_t demo = {"MyHome_5G", "192.168.1.100", 1, 4,
-                            {{"Office_5G", 1, 4},
-                             {"ChinaNet-7XJ3", 1, 3},
-                             {"TP-LINK_8F6E", 1, 3},
-                             {"Guest_WiFi", 0, 2},
-                             {"CMCC-2.4G", 1, 2}},
-                            5};
-    ui_wifi_update(&demo);
+    ui_hotzone(s, 430, 8, 50, 46, refresh_cb, NULL);
+    lv_obj_add_event_cb(s, screen_loaded_cb, LV_EVENT_SCREEN_LOADED, NULL);
+    app_wifi_refresh_ui();
     return s;
 }

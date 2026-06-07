@@ -57,19 +57,20 @@ typedef struct {
 void ui_claude_update(claude_usage_t *d);
 void ui_claude_usage_update(const char *daily_cost, int daily_pct,
                             const char *week_cost, int week_pct,
-                            const char *update_str);
+                            int window_pct, const char *week_date);
 
 typedef struct {
     char ssid[33];
     int locked;
     int signal;
 } wifi_ap_t;
+#define WIFI_AP_LIST_MAX 16
 typedef struct {
     char ssid[33];
     char ip[16];
     int locked;
     int signal;
-    wifi_ap_t list[5];
+    wifi_ap_t list[WIFI_AP_LIST_MAX];
     int list_count;
 } wifi_settings_t;
 void ui_wifi_update(wifi_settings_t *d);

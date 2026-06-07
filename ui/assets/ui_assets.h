@@ -19,7 +19,7 @@ LV_IMAGE_DECLARE(icon_menu_clock); LV_IMAGE_DECLARE(icon_menu_forecast);
 LV_IMAGE_DECLARE(icon_menu_claude); LV_IMAGE_DECLARE(icon_menu_settings);
 LV_IMAGE_DECLARE(icon_menu_host); LV_IMAGE_DECLARE(icon_settings_wifi);
 LV_IMAGE_DECLARE(icon_settings_sun); LV_IMAGE_DECLARE(icon_settings_info);
-LV_IMAGE_DECLARE(icon_settings_network);
+LV_IMAGE_DECLARE(icon_settings_network); LV_IMAGE_DECLARE(icon_settings_service);
 LV_IMAGE_DECLARE(icon_wx_sunny); LV_IMAGE_DECLARE(icon_wx_partly);
 LV_IMAGE_DECLARE(icon_wx_cloudy); LV_IMAGE_DECLARE(icon_wx_rain);
 LV_IMAGE_DECLARE(icon_wx_thunder); LV_IMAGE_DECLARE(icon_wx_snow);
