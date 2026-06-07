@@ -1,0 +1,23 @@
+#ifndef APP_CONFIG_H
+#define APP_CONFIG_H
+
+#include "esp_err.h"
+
+typedef struct {
+    char web_key[64];
+    char weather_region[32];
+    char claude_domain[96];
+    char claude_appid[64];
+    char host_ip[16];
+} app_config_t;
+
+// 读取全部字段（缺失字段为空串）
+esp_err_t app_config_load(app_config_t *out);
+// 保存 4 个业务字段（保留 web_key 不动），成功后触发观察者
+esp_err_t app_config_save(const app_config_t *in);
+// 仅保存 web 管理密钥（设备 page11 用）
+esp_err_t app_config_set_web_key(const char *key);
+// 注册“配置已保存”观察者（最多 4 个）
+void app_config_register_observer(void (*cb)(void));
+
+#endif

@@ -9,7 +9,8 @@
 
 static void row_cb(lv_event_t *e) {
     int t = (int)(intptr_t)lv_event_get_user_data(e);
-    if (t > 0) ui_nav_to(t);
+    if (t == 11) ui_nav_to_async(t);
+    else if (t > 0) ui_nav_to(t);
 }
 
 typedef struct {
@@ -29,7 +30,7 @@ lv_obj_t *ui_page5_settings_create(void) {
     srow_t rows[4] = {
         {&icon_settings_wifi, "WiFi 设置", "连接和管理 WiFi 网络", 6},
         {&icon_settings_sun, "屏幕亮度", "调节屏幕亮度", 8},
-        {&icon_settings_info, "关于设备", "设备信息与系统更新", 0},
+        {&icon_settings_service, "web管理", "设置web管理密钥", 11},
         {&icon_settings_network, "网络信息", "查看当前网络连接信息", 10},
     };
     int iy[4] = {64, 128, 192, 256};

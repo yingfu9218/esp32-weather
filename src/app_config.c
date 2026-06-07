@@ -1,0 +1,104 @@
+#include "app_config.h"
+
+#include <stdbool.h>
+#include <string.h>
+
+#include "esp_check.h"
+#include "esp_err.h"
+#include "esp_log.h"
+#include "nvs.h"
+#include "nvs_flash.h"
+
+#define CFG_NS "app_cfg"
+#define K_WEB_KEY "web_key"
+#define K_REGION "region"
+#define K_DOMAIN "claude_dom"
+#define K_APPID "claude_app"
+#define K_HOST_IP "host_ip"
+#define CFG_MAX_OBSERVERS 4
+
+static const char *TAG = "app_config";
+static bool s_nvs_ready;
+static void (*s_observers[CFG_MAX_OBSERVERS])(void);
+static int s_observer_count;
+
+static esp_err_t ensure_nvs(void)
+{
+    if (s_nvs_ready) return ESP_OK;
+    esp_err_t err = nvs_flash_init();
+    if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        ESP_RETURN_ON_ERROR(nvs_flash_erase(), TAG, "NVS erase failed");
+        err = nvs_flash_init();
+    }
+    if (err == ESP_ERR_INVALID_STATE) err = ESP_OK;  // app_wifi 已初始化
+    if (err == ESP_OK) s_nvs_ready = true;
+    return err;
+}
+
+static void load_str(nvs_handle_t h, const char *key, char *buf, size_t len)
+{
+    size_t l = len;
+    if (nvs_get_str(h, key, buf, &l) != ESP_OK) buf[0] = '\0';
+}
+
+esp_err_t app_config_load(app_config_t *out)
+{
+    if (!out) return ESP_ERR_INVALID_ARG;
+    memset(out, 0, sizeof(*out));
+    ESP_RETURN_ON_ERROR(ensure_nvs(), TAG, "nvs");
+
+    nvs_handle_t h = 0;
+    esp_err_t err = nvs_open(CFG_NS, NVS_READONLY, &h);
+    if (err == ESP_ERR_NVS_NOT_FOUND) return ESP_OK;  // 还没存过
+    if (err != ESP_OK) return err;
+
+    load_str(h, K_WEB_KEY, out->web_key, sizeof(out->web_key));
+    load_str(h, K_REGION, out->weather_region, sizeof(out->weather_region));
+    load_str(h, K_DOMAIN, out->claude_domain, sizeof(out->claude_domain));
+    load_str(h, K_APPID, out->claude_appid, sizeof(out->claude_appid));
+    load_str(h, K_HOST_IP, out->host_ip, sizeof(out->host_ip));
+    nvs_close(h);
+    return ESP_OK;
+}
+
+static void notify_observers(void)
+{
+    for (int i = 0; i < s_observer_count; i++) {
+        if (s_observers[i]) s_observers[i]();
+    }
+}
+
+esp_err_t app_config_save(const app_config_t *in)
+{
+    if (!in) return ESP_ERR_INVALID_ARG;
+    ESP_RETURN_ON_ERROR(ensure_nvs(), TAG, "nvs");
+
+    nvs_handle_t h = 0;
+    ESP_RETURN_ON_ERROR(nvs_open(CFG_NS, NVS_READWRITE, &h), TAG, "open");
+    esp_err_t err = nvs_set_str(h, K_REGION, in->weather_region);
+    if (err == ESP_OK) err = nvs_set_str(h, K_DOMAIN, in->claude_domain);
+    if (err == ESP_OK) err = nvs_set_str(h, K_APPID, in->claude_appid);
+    if (err == ESP_OK) err = nvs_set_str(h, K_HOST_IP, in->host_ip);
+    if (err == ESP_OK) err = nvs_commit(h);
+    nvs_close(h);
+    if (err == ESP_OK) notify_observers();
+    return err;
+}
+
+esp_err_t app_config_set_web_key(const char *key)
+{
+    ESP_RETURN_ON_ERROR(ensure_nvs(), TAG, "nvs");
+    nvs_handle_t h = 0;
+    ESP_RETURN_ON_ERROR(nvs_open(CFG_NS, NVS_READWRITE, &h), TAG, "open");
+    esp_err_t err = nvs_set_str(h, K_WEB_KEY, key ? key : "");
+    if (err == ESP_OK) err = nvs_commit(h);
+    nvs_close(h);
+    return err;
+}
+
+void app_config_register_observer(void (*cb)(void))
+{
+    if (cb && s_observer_count < CFG_MAX_OBSERVERS) {
+        s_observers[s_observer_count++] = cb;
+    }
+}

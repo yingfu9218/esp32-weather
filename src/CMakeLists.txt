@@ -1,0 +1,30 @@
+file(GLOB UI_SRC
+    "../ui/*.c"
+    "../ui/pages/*.c"
+    "../ui/assets/*.c")
+
+idf_component_register(
+    SRCS
+        "main.c"
+        "bsp_display.c"
+        "bsp_touch.c"
+        "app_aht20.c"
+        "app_wifi.c"
+        "app_config.c"
+        "lvgl_port.c"
+        ${UI_SRC}
+    INCLUDE_DIRS
+        "."
+        ".."
+        "../ui"
+        "../ui/assets"
+    PRIV_REQUIRES
+        driver
+        esp_timer
+        esp_lcd
+        esp_event
+        esp_netif
+        esp_wifi
+        nvs_flash
+        lvgl
+)
