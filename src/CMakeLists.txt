@@ -11,6 +11,7 @@ idf_component_register(
         "app_aht20.c"
         "app_wifi.c"
         "app_config.c"
+        "app_httpd.c"
         "lvgl_port.c"
         ${UI_SRC}
     INCLUDE_DIRS
@@ -18,6 +19,8 @@ idf_component_register(
         ".."
         "../ui"
         "../ui/assets"
+    EMBED_TXTFILES
+        "web/bg.html"
     PRIV_REQUIRES
         driver
         esp_timer
@@ -25,6 +28,8 @@ idf_component_register(
         esp_event
         esp_netif
         esp_wifi
+        esp_http_server
+        json
         nvs_flash
         lvgl
 )

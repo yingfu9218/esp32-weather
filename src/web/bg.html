@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>H5 管理后台</title>
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  background: #f5f7fb;
+  color: #1f2937;
+}
+
+.page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.card {
+  width: 100%;
+  max-width: 520px;
+  background: #fff;
+  border-radius: 16px;
+  padding: 32px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+}
+
+.title {
+  margin: 0 0 28px;
+  text-align: center;
+  font-size: 24px;
+}
+
+.form-item {
+  margin-bottom: 18px;
+}
+
+label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: #4b5563;
+}
+
+input {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  font-size: 15px;
+  outline: none;
+}
+
+input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+button {
+  width: 100%;
+  height: 46px;
+  margin-top: 10px;
+  border: none;
+  border-radius: 10px;
+  background: #2563eb;
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+button:active {
+  transform: scale(0.99);
+}
+
+#settingsPage {
+  display: none;
+}
+
+/* 平板 */
+@media (max-width: 768px) {
+  .page {
+    padding: 20px;
+  }
+
+  .card {
+    max-width: 480px;
+    padding: 28px;
+  }
+}
+
+/* 手机 */
+@media (max-width: 480px) {
+  .page {
+    align-items: flex-start;
+    padding: 16px;
+    padding-top: 48px;
+  }
+
+  .card {
+    padding: 22px;
+    border-radius: 14px;
+  }
+
+  .title {
+    font-size: 22px;
+  }
+
+  input,
+  button {
+    height: 44px;
+    font-size: 15px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<div class="page" id="loginPage">
+  <div class="card">
+    <h2 class="title">管理后台登录</h2>
+    <div class="form-item">
+      <label>访问秘钥</label>
+      <input type="password" id="secretKey" placeholder="请输入秘钥" />
+    </div>
+    <button onclick="login()">登录</button>
+  </div>
+</div>
+
+<div class="page" id="settingsPage">
+  <div class="card">
+    <h2 class="title">系统设置</h2>
+
+    <div class="form-item">
+      <label>和风天气地区编号</label>
+      <input type="text" id="weatherRegion" placeholder="例如：101010100" />
+    </div>
+
+    <div class="form-item">
+      <label>Claude code 中转域名</label>
+      <input type="text" id="claudeDomain" placeholder="例如：https://api.example.com" />
+    </div>
+
+    <div class="form-item">
+      <label>Claude code 中转 appid</label>
+      <input type="text" id="claudeAppId" placeholder="请输入 appid" />
+    </div>
+
+    <div class="form-item">
+      <label>主机监控 IP 地址</label>
+      <input type="text" id="hostIp" placeholder="例如：192.168.1.100" />
+    </div>
+
+    <button onclick="saveSettings()">保存</button>
+  </div>
+</div>
+
+<script>
+let SECRET = "";
+
+async function login() {
+  const key = document.getElementById("secretKey").value.trim();
+  if (!key) { alert("请输入秘钥"); return; }
+  try {
+    const r = await fetch("/api/login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ key })
+    });
+    if (!r.ok) { alert(r.status === 401 ? "密钥错误或未设置" : "登录失败"); return; }
+    SECRET = key;
+    document.getElementById("loginPage").style.display = "none";
+    document.getElementById("settingsPage").style.display = "flex";
+    await loadConfig();
+  } catch (e) { alert("网络错误"); }
+}
+
+async function loadConfig() {
+  try {
+    const r = await fetch("/api/config", { headers: { "X-Web-Key": SECRET } });
+    if (!r.ok) return;
+    const s = await r.json();
+    document.getElementById("weatherRegion").value = s.weatherRegion || "";
+    document.getElementById("claudeDomain").value = s.claudeDomain || "";
+    document.getElementById("claudeAppId").value = s.claudeAppId || "";
+    document.getElementById("hostIp").value = s.hostIp || "";
+  } catch (e) {}
+}
+
+async function saveSettings() {
+  const body = {
+    weatherRegion: document.getElementById("weatherRegion").value.trim(),
+    claudeDomain: document.getElementById("claudeDomain").value.trim(),
+    claudeAppId: document.getElementById("claudeAppId").value.trim(),
+    hostIp: document.getElementById("hostIp").value.trim()
+  };
+  try {
+    const r = await fetch("/api/config", {
+      method: "POST",
+      headers: { "content-type": "application/json", "X-Web-Key": SECRET },
+      body: JSON.stringify(body)
+    });
+    alert(r.ok ? "保存成功" : "保存失败");
+  } catch (e) { alert("网络错误"); }
+}
+</script>
+
+</body>
+</html>

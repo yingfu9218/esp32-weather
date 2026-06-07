@@ -1,0 +1,147 @@
+#include "app_httpd.h"
+
+#include <string.h>
+
+#include "app_config.h"
+#include "cJSON.h"
+#include "esp_check.h"
+#include "esp_http_server.h"
+#include "esp_log.h"
+
+static const char *TAG = "app_httpd";
+
+extern const char bg_html_start[] asm("_binary_bg_html_start");
+extern const char bg_html_end[]   asm("_binary_bg_html_end");
+
+#define BODY_MAX 512
+
+static esp_err_t read_body(httpd_req_t *req, char *buf, size_t cap)
+{
+    int total = req->content_len;
+    if (total <= 0 || total >= (int)cap) return ESP_FAIL;
+    int off = 0;
+    while (off < total) {
+        int r = httpd_req_recv(req, buf + off, total - off);
+        if (r <= 0) return ESP_FAIL;
+        off += r;
+    }
+    buf[off] = '\0';
+    return ESP_OK;
+}
+
+static bool key_matches(const char *candidate)
+{
+    if (!candidate || candidate[0] == '\0') return false;
+    app_config_t cfg;
+    if (app_config_load(&cfg) != ESP_OK) return false;
+    if (cfg.web_key[0] == '\0') return false;  // 未设密钥 → 拒绝
+    return strcmp(candidate, cfg.web_key) == 0;
+}
+
+static esp_err_t root_get(httpd_req_t *req)
+{
+    httpd_resp_set_type(req, "text/html");
+    httpd_resp_send(req, bg_html_start, bg_html_end - bg_html_start - 1);
+    return ESP_OK;
+}
+
+static esp_err_t login_post(httpd_req_t *req)
+{
+    char body[BODY_MAX];
+    if (read_body(req, body, sizeof(body)) != ESP_OK) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "bad body");
+        return ESP_OK;
+    }
+    cJSON *root = cJSON_Parse(body);
+    const cJSON *key = root ? cJSON_GetObjectItem(root, "key") : NULL;
+    bool ok = key && cJSON_IsString(key) && key_matches(key->valuestring);
+    cJSON_Delete(root);
+    if (!ok) {
+        httpd_resp_set_status(req, "401 Unauthorized");
+        httpd_resp_set_type(req, "application/json");
+        httpd_resp_sendstr(req, "{\"ok\":false}");
+        return ESP_OK;
+    }
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_sendstr(req, "{\"ok\":true}");
+    return ESP_OK;
+}
+
+static bool check_header_key(httpd_req_t *req)
+{
+    char key[64] = {0};
+    if (httpd_req_get_hdr_value_str(req, "X-Web-Key", key, sizeof(key)) != ESP_OK) return false;
+    return key_matches(key);
+}
+
+static esp_err_t config_get(httpd_req_t *req)
+{
+    if (!check_header_key(req)) { httpd_resp_set_status(req, "401 Unauthorized"); httpd_resp_sendstr(req, "{}"); return ESP_OK; }
+    app_config_t cfg;
+    app_config_load(&cfg);
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddStringToObject(o, "weatherRegion", cfg.weather_region);
+    cJSON_AddStringToObject(o, "claudeDomain", cfg.claude_domain);
+    cJSON_AddStringToObject(o, "claudeAppId", cfg.claude_appid);
+    cJSON_AddStringToObject(o, "hostIp", cfg.host_ip);
+    char *txt = cJSON_PrintUnformatted(o);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_sendstr(req, txt);
+    cJSON_free(txt);
+    cJSON_Delete(o);
+    return ESP_OK;
+}
+
+static void copy_json_str(const cJSON *root, const char *name, char *dst, size_t cap)
+{
+    const cJSON *it = cJSON_GetObjectItem(root, name);
+    if (it && cJSON_IsString(it) && it->valuestring) {
+        strncpy(dst, it->valuestring, cap - 1);
+        dst[cap - 1] = '\0';
+    } else {
+        dst[0] = '\0';
+    }
+}
+
+static esp_err_t config_post(httpd_req_t *req)
+{
+    if (!check_header_key(req)) { httpd_resp_set_status(req, "401 Unauthorized"); httpd_resp_sendstr(req, "{\"ok\":false}"); return ESP_OK; }
+    char body[BODY_MAX];
+    if (read_body(req, body, sizeof(body)) != ESP_OK) { httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "bad body"); return ESP_OK; }
+    cJSON *root = cJSON_Parse(body);
+    if (!root) { httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "bad json"); return ESP_OK; }
+
+    app_config_t cfg;
+    app_config_load(&cfg);  // 保留 web_key
+    copy_json_str(root, "weatherRegion", cfg.weather_region, sizeof(cfg.weather_region));
+    copy_json_str(root, "claudeDomain", cfg.claude_domain, sizeof(cfg.claude_domain));
+    copy_json_str(root, "claudeAppId", cfg.claude_appid, sizeof(cfg.claude_appid));
+    copy_json_str(root, "hostIp", cfg.host_ip, sizeof(cfg.host_ip));
+    cJSON_Delete(root);
+
+    esp_err_t err = app_config_save(&cfg);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_sendstr(req, err == ESP_OK ? "{\"ok\":true}" : "{\"ok\":false}");
+    return ESP_OK;
+}
+
+esp_err_t app_httpd_start(void)
+{
+    httpd_config_t config = HTTPD_DEFAULT_CONFIG();
+    config.server_port = 8080;
+    config.lru_purge_enable = true;
+    httpd_handle_t server = NULL;
+    ESP_RETURN_ON_ERROR(httpd_start(&server, &config), TAG, "httpd_start");
+
+    httpd_uri_t routes[] = {
+        { .uri = "/",            .method = HTTP_GET,  .handler = root_get },
+        { .uri = "/api/login",   .method = HTTP_POST, .handler = login_post },
+        { .uri = "/api/config",  .method = HTTP_GET,  .handler = config_get },
+        { .uri = "/api/config",  .method = HTTP_POST, .handler = config_post },
+    };
+    for (size_t i = 0; i < sizeof(routes) / sizeof(routes[0]); i++) {
+        httpd_register_uri_handler(server, &routes[i]);
+    }
+    ESP_LOGI(TAG, "web admin on :8080");
+    return ESP_OK;
+}
