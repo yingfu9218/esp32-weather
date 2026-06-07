@@ -15,6 +15,7 @@ idf_component_register(
         "app_time.c"
         "app_http.c"
         "app_weather.c"
+        "app_claude.c"
         "lvgl_port.c"
         ${UI_SRC}
     INCLUDE_DIRS

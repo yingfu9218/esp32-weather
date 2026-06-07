@@ -5,6 +5,7 @@
 #include "app_httpd.h"
 #include "app_time.h"
 #include "app_weather.h"
+#include "app_claude.h"
 #include "lvgl_port.h"
 
 static const char *TAG = "app";
@@ -31,6 +32,10 @@ void app_main(void)
     esp_err_t weather_ret = app_weather_init();
     if (weather_ret != ESP_OK) {
         ESP_LOGE(TAG, "weather init failed: %s", esp_err_to_name(weather_ret));
+    }
+    esp_err_t claude_ret = app_claude_init();
+    if (claude_ret != ESP_OK) {
+        ESP_LOGE(TAG, "claude init failed: %s", esp_err_to_name(claude_ret));
     }
     ESP_LOGI(TAG, "LVGL weather UI started");
 }
