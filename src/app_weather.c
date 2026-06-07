@@ -1,0 +1,145 @@
+#include "app_weather.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "cJSON.h"
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "lvgl.h"
+#include "lvgl_port.h"
+#include "app_config.h"
+#include "app_http.h"
+#include "app_wifi.h"
+#include "ui_data.h"
+
+#define QW_HOST "k636x8g66e.re.qweatherapi.com"
+#define QW_KEY  "489dfbdf94604d91a79eadc646757b64"
+#define HTTP_BUF 8192
+#define REFRESH_PERIOD_MS (60 * 60 * 1000)
+
+static const char *TAG = "app_weather";
+static TaskHandle_t s_task;
+
+// QWeather 图标码 → weather_icon_t
+static weather_icon_t map_icon(int code)
+{
+    if (code == 100 || code == 150) return WX_SUNNY;
+    if ((code >= 101 && code <= 103) || (code >= 151 && code <= 153)) return WX_PARTLY;
+    if (code == 104) return WX_CLOUDY;
+    if (code >= 302 && code <= 304) return WX_THUNDER;
+    if (code >= 300 && code <= 399) return WX_RAIN;
+    if (code >= 400 && code <= 499) return WX_SNOW;
+    if (code >= 500 && code <= 515) return WX_CLOUDY;
+    return WX_PARTLY;
+}
+
+// ---- 落 UI（在 LVGL 上下文执行）----
+static char s_now_text[16];
+static weather_icon_t s_now_icon;
+static forecast_data_t s_fc;
+
+static void now_async_cb(void *a) { (void)a; ui_clock_weather_update(s_now_text, s_now_icon); }
+static void fc_async_cb(void *a)  { (void)a; ui_forecast_update(&s_fc); }
+
+static void push_now(const char *text, weather_icon_t icon)
+{
+    strncpy(s_now_text, text, sizeof(s_now_text) - 1);
+    s_now_text[sizeof(s_now_text) - 1] = '\0';
+    s_now_icon = icon;
+    lvgl_port_lock(); lv_async_call(now_async_cb, NULL); lvgl_port_unlock();
+}
+
+static void push_forecast(void)
+{
+    lvgl_port_lock(); lv_async_call(fc_async_cb, NULL); lvgl_port_unlock();
+}
+
+static const char *jstr(const cJSON *o, const char *k)
+{
+    const cJSON *it = cJSON_GetObjectItem(o, k);
+    return (it && cJSON_IsString(it) && it->valuestring) ? it->valuestring : "";
+}
+
+static void fetch_now(const char *region, char *buf)
+{
+    char url[160];
+    snprintf(url, sizeof(url), "https://%s/v7/weather/now?location=%s", QW_HOST, region);
+    if (app_http_fetch(url, false, "X-QW-Api-Key", QW_KEY, NULL, buf, HTTP_BUF, NULL) != ESP_OK) return;
+    cJSON *root = cJSON_Parse(buf);
+    const cJSON *now = root ? cJSON_GetObjectItem(root, "now") : NULL;
+    if (now) {
+        int code = atoi(jstr(now, "icon"));
+        push_now(jstr(now, "text"), map_icon(code));
+    }
+    cJSON_Delete(root);
+}
+
+static void fetch_3d(const char *region, char *buf)
+{
+    char url[160];
+    snprintf(url, sizeof(url), "https://%s/v7/weather/3d?location=%s", QW_HOST, region);
+    if (app_http_fetch(url, false, "X-QW-Api-Key", QW_KEY, NULL, buf, HTTP_BUF, NULL) != ESP_OK) return;
+    cJSON *root = cJSON_Parse(buf);
+    const cJSON *daily = root ? cJSON_GetObjectItem(root, "daily") : NULL;
+    if (cJSON_IsArray(daily)) {
+        const char *names[3] = {"今天", "明天", "后天"};
+        for (int i = 0; i < 3; i++) {
+            const cJSON *d = cJSON_GetArrayItem(daily, i);
+            if (!d) break;
+            forecast_day_t *x = &s_fc.day[i];
+            const char *fx = jstr(d, "fxDate");  // YYYY-MM-DD
+            if (strlen(fx) >= 10) snprintf(x->date, sizeof(x->date), "%c%c/%c%c", fx[5], fx[6], fx[8], fx[9]);
+            else x->date[0] = '\0';
+            strncpy(x->dayname, names[i], sizeof(x->dayname) - 1);
+            strncpy(x->weather, jstr(d, "textDay"), sizeof(x->weather) - 1);
+            x->icon = map_icon(atoi(jstr(d, "iconDay")));
+            snprintf(x->temp_range, sizeof(x->temp_range), "%s°C / %s°C", jstr(d, "tempMax"), jstr(d, "tempMin"));
+            snprintf(x->humidity, sizeof(x->humidity), "%s%%", jstr(d, "humidity"));
+        }
+        push_forecast();
+    }
+    cJSON_Delete(root);
+}
+
+static void do_refresh(void)
+{
+    if (!app_wifi_is_connected()) return;
+    app_config_t cfg;
+    if (app_config_load(&cfg) != ESP_OK || cfg.weather_region[0] == '\0') {
+        ESP_LOGW(TAG, "no region configured, skip");
+        return;
+    }
+    char *buf = malloc(HTTP_BUF);
+    if (!buf) return;
+    fetch_now(cfg.weather_region, buf);
+    fetch_3d(cfg.weather_region, buf);
+    free(buf);
+}
+
+static void weather_task(void *arg)
+{
+    (void)arg;
+    while (1) {
+        do_refresh();
+        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(REFRESH_PERIOD_MS));
+    }
+}
+
+static void on_net(bool connected) { if (connected) app_weather_notify(); }
+static void on_config_changed(void) { app_weather_notify(); }
+
+void app_weather_notify(void)
+{
+    if (s_task) xTaskNotifyGive(s_task);
+}
+
+esp_err_t app_weather_init(void)
+{
+    app_wifi_register_observer(on_net);
+    app_config_register_observer(on_config_changed);
+    BaseType_t ret = xTaskCreate(weather_task, "app_weather", 8192, NULL, 3, &s_task);
+    return ret == pdPASS ? ESP_OK : ESP_ERR_NO_MEM;
+}

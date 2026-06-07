@@ -13,6 +13,8 @@ idf_component_register(
         "app_config.c"
         "app_httpd.c"
         "app_time.c"
+        "app_http.c"
+        "app_weather.c"
         "lvgl_port.c"
         ${UI_SRC}
     INCLUDE_DIRS
@@ -30,6 +32,9 @@ idf_component_register(
         esp_netif
         esp_wifi
         esp_http_server
+        esp_http_client
+        esp-tls
+        mbedtls
         json
         nvs_flash
         lvgl
