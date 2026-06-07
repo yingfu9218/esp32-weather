@@ -15,9 +15,14 @@ typedef struct {
 esp_err_t app_config_load(app_config_t *out);
 // 保存 4 个业务字段（保留 web_key 不动），成功后触发观察者
 esp_err_t app_config_save(const app_config_t *in);
-// 仅保存 web 管理密钥（设备 page11 用）
+// 仅保存 web 管理密钥（设备 page11 用）。
+// 注意：不会触发观察者，只有 app_config_save 才触发。
 esp_err_t app_config_set_web_key(const char *key);
-// 注册“配置已保存”观察者（最多 4 个）
+// 注册“配置已保存”观察者（最多 4 个）。
+// 必须在单线程初始化阶段调用：并发注册不是线程安全的。
+// 回调在 app_config_save 调用者的线程上同步执行（将来可能是后台/httpd 线程），
+// 因此回调必须轻量且线程安全（例如发一个 FreeRTOS 任务通知）；
+// 未持有 LVGL port 锁时不得直接调用 LVGL。
 void app_config_register_observer(void (*cb)(void));
 
 #endif

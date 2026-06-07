@@ -38,7 +38,13 @@ static esp_err_t ensure_nvs(void)
 static void load_str(nvs_handle_t h, const char *key, char *buf, size_t len)
 {
     size_t l = len;
-    if (nvs_get_str(h, key, buf, &l) != ESP_OK) buf[0] = '\0';
+    esp_err_t err = nvs_get_str(h, key, buf, &l);
+    if (err != ESP_OK) {
+        if (err != ESP_ERR_NVS_NOT_FOUND) {
+            ESP_LOGW(TAG, "load '%s' failed: %s", key, esp_err_to_name(err));
+        }
+        buf[0] = '\0';
+    }
 }
 
 esp_err_t app_config_load(app_config_t *out)
