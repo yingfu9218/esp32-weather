@@ -23,6 +23,9 @@ typedef struct {
     int wifi_level;
 } weather_clock_data_t;
 void ui_clock_update(weather_clock_data_t *d);
+void ui_clock_sensor_update(int temperature, int humidity);
+void ui_clock_weather_update(const char *weather_text, weather_icon_t icon);
+void ui_clock_time_update(const char *date, const char *weekday, const char *time_str);
 
 typedef struct {
     char date[12];
@@ -52,6 +55,9 @@ typedef struct {
     int remain_week_pct;
 } claude_usage_t;
 void ui_claude_update(claude_usage_t *d);
+void ui_claude_usage_update(const char *daily_cost, int daily_pct,
+                            const char *week_cost, int week_pct,
+                            const char *update_str);
 
 typedef struct {
     char ssid[33];
@@ -76,6 +82,7 @@ typedef struct {
     int save_password;
 } wifi_connect_t;
 void ui_wifi_connect_update(wifi_connect_t *d);
+void ui_wifi_connect_status_set(const char *status);
 
 typedef struct {
     int level;

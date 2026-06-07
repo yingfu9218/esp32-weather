@@ -36,6 +36,31 @@ void ui_clock_update(weather_clock_data_t *d) {
     lv_image_set_src(i_wx, ui_weather_icon(d->icon));
 }
 
+void ui_clock_sensor_update(int temperature, int humidity) {
+    char b[32];
+    if (!l_temp || !l_feel || !l_hum) return;
+
+    snprintf(b, sizeof b, "%d°C", temperature);
+    lv_label_set_text(l_temp, b);
+    snprintf(b, sizeof b, "体感 %d°C", temperature);
+    lv_label_set_text(l_feel, b);
+    snprintf(b, sizeof b, "%d%%", humidity);
+    lv_label_set_text(l_hum, b);
+}
+
+void ui_clock_weather_update(const char *weather_text, weather_icon_t icon) {
+    if (!l_wx || !i_wx) return;
+    lv_label_set_text(l_wx, weather_text);
+    lv_image_set_src(i_wx, ui_weather_icon(icon));
+}
+
+void ui_clock_time_update(const char *date, const char *weekday, const char *time_str) {
+    if (!l_date || !l_week || !l_time) return;
+    lv_label_set_text(l_date, date);
+    lv_label_set_text(l_week, weekday);
+    lv_label_set_text(l_time, time_str);
+}
+
 lv_obj_t *ui_page2_clock_create(void) {
     lv_obj_t *s = lv_obj_create(NULL);
     ui_screen_base(s);

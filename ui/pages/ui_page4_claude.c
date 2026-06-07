@@ -47,6 +47,30 @@ void ui_claude_update(claude_usage_t *d) {
     lv_label_set_text(l_rwp, t);
 }
 
+void ui_claude_usage_update(const char *daily_cost, int daily_pct,
+                            const char *week_cost, int week_pct,
+                            const char *update_str) {
+    char t[40];
+    if (l_dcost) lv_label_set_text(l_dcost, daily_cost);
+    if (b_daily) lv_bar_set_value(b_daily, daily_pct, LV_ANIM_OFF);
+    if (l_dpct) { snprintf(t, sizeof t, "%d%%", daily_pct); lv_label_set_text(l_dpct, t); }
+    if (l_mcost) lv_label_set_text(l_mcost, week_cost);
+    if (b_model) lv_bar_set_value(b_model, week_pct, LV_ANIM_OFF);
+    if (l_mpct) { snprintf(t, sizeof t, "%d%%", week_pct); lv_label_set_text(l_mpct, t); }
+    if (l_upd && update_str) lv_label_set_text(l_upd, update_str);
+}
+
+static void claude_screen_event_cb(lv_event_t *e) {
+    lv_event_code_t code = lv_event_get_code(e);
+    if (code == LV_EVENT_SCREEN_LOADED) ui_claude_active_notify(true);
+    else if (code == LV_EVENT_SCREEN_UNLOADED) ui_claude_active_notify(false);
+}
+
+static void claude_refresh_cb(lv_event_t *e) {
+    (void)e;
+    ui_claude_active_notify(true);  // 复用活跃通知 → 固件立即重抓
+}
+
 lv_obj_t *ui_page4_claude_create(void) {
     lv_obj_t *s = lv_obj_create(NULL);
     ui_screen_base(s);
@@ -73,6 +97,9 @@ lv_obj_t *ui_page4_claude_create(void) {
     l_rwd = ui_label(s, "", 354, 236, 70, &font_ui_16_500, C_TXT, LV_TEXT_ALIGN_LEFT);
     l_rwp = ui_label(s, "", 426, 224, 46, &font_ui_14_700, lv_color_hex(0xB15DFF), LV_TEXT_ALIGN_LEFT);
     ui_hotzone(s, 12, 8, 38, 40, ui_back_cb, (void *)(intptr_t)4);
+    ui_hotzone(s, 430, 8, 40, 40, claude_refresh_cb, NULL);   // 右上角刷新图标热区
+    lv_obj_add_event_cb(s, claude_screen_event_cb, LV_EVENT_SCREEN_LOADED, NULL);
+    lv_obj_add_event_cb(s, claude_screen_event_cb, LV_EVENT_SCREEN_UNLOADED, NULL);
     claude_usage_t demo = {"更新：27 秒前", "每日费用限制", "$18.3220 /$40.00", 46,
                            "Claude 模型周费用限制", "$73.1017 / $150.00", 49,
                            "5 小时", 99, "1 周", "6月5日", 81};

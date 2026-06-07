@@ -3,6 +3,7 @@
 #include <stdint.h>
 
 #include "pages/ui_page10_netinfo.h"
+#include "pages/ui_page11_service.h"
 #include "pages/ui_page1_menu.h"
 #include "pages/ui_page2_clock.h"
 #include "pages/ui_page3_forecast.h"
@@ -13,17 +14,38 @@
 #include "pages/ui_page8_brightness.h"
 #include "pages/ui_page9_host.h"
 
-static lv_obj_t *s_screen[11];
-static const int s_parent[11] = {0, 0, 1, 1, 1, 1, 5, 6, 5, 1, 5};
+static lv_obj_t *s_screen[12];
+static const int s_parent[12] = {0, 0, 1, 1, 1, 1, 5, 6, 5, 1, 5, 5};
+
+static void (*s_claude_active_cb)(bool active);
+
+void ui_register_claude_active_cb(void (*cb)(bool active)) {
+    s_claude_active_cb = cb;
+}
+
+void ui_claude_active_notify(bool active) {
+    if (s_claude_active_cb) s_claude_active_cb(active);
+}
 
 lv_obj_t *ui_screen_get(int page) {
-    if (page < 1 || page > 10 || !s_screen[page]) return s_screen[1];
+    if (page == 11 && !s_screen[11]) {
+        s_screen[11] = ui_page11_service_create();
+    }
+    if (page < 1 || page > 11 || !s_screen[page]) return s_screen[1];
     return s_screen[page];
 }
 
 void ui_nav_to(int page) {
     lv_obj_t *screen = ui_screen_get(page);
     if (screen) lv_screen_load(screen);
+}
+
+static void nav_async_cb(void *user_data) {
+    ui_nav_to((int)(intptr_t)user_data);
+}
+
+void ui_nav_to_async(int page) {
+    lv_async_call(nav_async_cb, (void *)(intptr_t)page);
 }
 
 void ui_back_cb(lv_event_t *e) {
