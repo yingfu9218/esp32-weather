@@ -1,0 +1,4 @@
+# built binaries
+/hostmon
+/hostmon.exe
+*.out
