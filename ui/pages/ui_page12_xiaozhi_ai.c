@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "../assets/ui_assets.h"
 #include "../ui.h"
@@ -32,8 +33,25 @@
 
 static lv_obj_t *s_chat;
 static lv_obj_t *s_voice_label;
+static lv_obj_t *s_mic_img;
 static const lv_image_dsc_t *s_user_avatar = &xiaozhi_user_avatar;
 static const lv_image_dsc_t *s_assistant_avatar = &xiaozhi_robot_avatar;
+
+static xiaozhi_message_t s_msgs[XIAOZHI_MESSAGE_MAX];
+static int s_msg_count;
+static xiaozhi_state_t s_state = XIAOZHI_STATE_IDLE;
+
+static void (*s_press_cb)(void *user);
+static void (*s_release_cb)(void *user);
+static void *s_press_user;
+
+/* 模拟器自演示（未注册固件回调时启用） */
+static lv_timer_t *s_demo_timer;
+
+/* Task 6: 动画对象句柄 */
+#define RIPPLE_COUNT 3
+static lv_obj_t *s_ripple[RIPPLE_COUNT];
+static lv_anim_t s_mic_anim;
 
 static int clamp_int(int v, int min, int max) {
     if (v < min) return min;
@@ -121,18 +139,187 @@ static int add_message(lv_obj_t *parent, const xiaozhi_message_t *msg, int y) {
     return y + bubble_h + CHAT_GAP;
 }
 
-void ui_xiaozhi_update(xiaozhi_chat_t *d) {
+static void chat_render(void)
+{
+    if (!s_chat) return;
+    lv_obj_clean(s_chat);
+    int y = CHAT_TOP_PAD;
+    int n = clamp_int(s_msg_count, 0, XIAOZHI_MESSAGE_MAX);
+    for (int i = 0; i < n; i++) y = add_message(s_chat, &s_msgs[i], y);
+    lv_obj_update_layout(s_chat);
+    lv_obj_scroll_to_y(s_chat, LV_COORD_MAX, LV_ANIM_OFF);  /* 滚到底 */
+}
+
+static void push_message(xiaozhi_message_role_t role, const char *text, const char *time)
+{
+    if (s_msg_count >= XIAOZHI_MESSAGE_MAX) {
+        for (int i = 1; i < XIAOZHI_MESSAGE_MAX; i++) s_msgs[i - 1] = s_msgs[i];
+        s_msg_count = XIAOZHI_MESSAGE_MAX - 1;
+    }
+    xiaozhi_message_t *m = &s_msgs[s_msg_count++];
+    memset(m, 0, sizeof(*m));
+    m->role = role;
+    lv_strlcpy(m->text, text ? text : "", sizeof(m->text));
+    lv_strlcpy(m->time, time ? time : "", sizeof(m->time));
+    m->avatar = NULL;
+}
+
+static const char *state_label_text(xiaozhi_state_t st)
+{
+    switch (st) {
+        case XIAOZHI_STATE_LISTENING: return "聆听中…";
+        case XIAOZHI_STATE_THINKING:  return "思考中…";
+        case XIAOZHI_STATE_SPEAKING:  return "说话中…";
+        case XIAOZHI_STATE_ACTIVATING:return "待激活";
+        case XIAOZHI_STATE_UNCONFIGURED: return "未配置服务器";
+        default: return "按住说话";
+    }
+}
+
+void ui_xiaozhi_update(xiaozhi_chat_t *d)
+{
     if (!s_chat || !d) return;
     s_user_avatar = d->user_avatar ? d->user_avatar : &xiaozhi_user_avatar;
     s_assistant_avatar = d->assistant_avatar ? d->assistant_avatar : &xiaozhi_robot_avatar;
-    if (s_voice_label) lv_label_set_text(s_voice_label, d->voice_label[0] ? d->voice_label : "按住说话");
+    if (s_voice_label)
+        lv_label_set_text(s_voice_label, d->voice_label[0] ? d->voice_label : "按住说话");
 
-    lv_obj_clean(s_chat);
-    int count = clamp_int(d->message_count, 0, XIAOZHI_MESSAGE_MAX);
-    int y = CHAT_TOP_PAD;
-    for (int i = 0; i < count; i++) {
-        y = add_message(s_chat, &d->messages[i], y);
+    int n = clamp_int(d->message_count, 0, XIAOZHI_MESSAGE_MAX);
+    s_msg_count = n;
+    for (int i = 0; i < n; i++) s_msgs[i] = d->messages[i];
+    chat_render();
+}
+
+/* Task 6: 动画工具函数 */
+#define MIC_CX 240          /* 麦克风图标中心 X（页面坐标） */
+#define MIC_CY 245          /* 中心 Y */
+
+static void ripple_size_exec(void *obj, int32_t v)   /* v: 直径 px */
+{
+    lv_obj_set_size(obj, v, v);
+    lv_obj_set_pos((lv_obj_t *)obj, MIC_CX - v / 2, MIC_CY - v / 2);
+    lv_obj_set_style_radius((lv_obj_t *)obj, v / 2, 0);
+    lv_opa_t op = (lv_opa_t)(v < 40 ? 0 : 180 - (v - 40));   /* 越大越淡 */
+    lv_obj_set_style_border_opa((lv_obj_t *)obj, v > 200 ? 0 : op, 0);
+}
+
+static void ripples_set_running(bool on, lv_color_t color)
+{
+    for (int i = 0; i < RIPPLE_COUNT; i++) {
+        if (!s_ripple[i]) continue;
+        lv_anim_delete(s_ripple[i], ripple_size_exec);
+        lv_obj_set_style_border_color(s_ripple[i], color, 0);
+        if (!on) { lv_obj_add_flag(s_ripple[i], LV_OBJ_FLAG_HIDDEN); continue; }
+        lv_obj_remove_flag(s_ripple[i], LV_OBJ_FLAG_HIDDEN);
+        lv_anim_t a; lv_anim_init(&a);
+        lv_anim_set_var(&a, s_ripple[i]);
+        lv_anim_set_exec_cb(&a, ripple_size_exec);
+        lv_anim_set_values(&a, 40, 210);
+        lv_anim_set_duration(&a, 1200);
+        lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+        lv_anim_set_delay(&a, i * 400);     /* 错相位 */
+        lv_anim_start(&a);
     }
+}
+
+static void mic_pulse_exec(void *obj, int32_t v)     /* v: 缩放 256=100% */
+{
+    lv_image_set_scale((lv_obj_t *)obj, v);
+}
+
+static void mic_set_pulsing(bool on)
+{
+    if (!s_mic_img) return;
+    lv_anim_delete(s_mic_img, mic_pulse_exec);
+    if (!on) { lv_image_set_scale(s_mic_img, 256); return; }
+    lv_anim_init(&s_mic_anim);
+    lv_anim_set_var(&s_mic_anim, s_mic_img);
+    lv_anim_set_exec_cb(&s_mic_anim, mic_pulse_exec);
+    lv_anim_set_values(&s_mic_anim, 256, 287);          /* 100%↔112% */
+    lv_anim_set_duration(&s_mic_anim, 600);
+    lv_anim_set_playback_duration(&s_mic_anim, 600);
+    lv_anim_set_repeat_count(&s_mic_anim, LV_ANIM_REPEAT_INFINITE);
+    lv_anim_start(&s_mic_anim);
+}
+
+void ui_xiaozhi_set_state(xiaozhi_state_t state)
+{
+    s_state = state;
+    if (s_voice_label) lv_label_set_text(s_voice_label, state_label_text(state));
+
+    lv_color_t cyan = lv_color_hex(0x25F4FF);
+    lv_color_t warm = lv_color_hex(0x00D5FF);
+    switch (state) {
+        case XIAOZHI_STATE_LISTENING:
+            ripples_set_running(true, cyan); mic_set_pulsing(true); break;
+        case XIAOZHI_STATE_SPEAKING:
+            ripples_set_running(true, warm); mic_set_pulsing(true); break;
+        case XIAOZHI_STATE_THINKING:
+        default:
+            ripples_set_running(false, cyan); mic_set_pulsing(false); break;
+    }
+}
+
+void ui_xiaozhi_append_message(xiaozhi_message_role_t role, const char *text, const char *time)
+{
+    push_message(role, text, time);
+    chat_render();
+}
+
+void ui_xiaozhi_update_last_text(const char *text)
+{
+    if (s_msg_count == 0) { push_message(XIAOZHI_MSG_ASSISTANT, text, ""); chat_render(); return; }
+    xiaozhi_message_t *m = &s_msgs[s_msg_count - 1];
+    lv_strlcpy(m->text, text ? text : "", sizeof(m->text));
+    chat_render();
+}
+
+void ui_xiaozhi_show_activation(const char *code)
+{
+    char buf[32];
+    lv_snprintf(buf, sizeof(buf), "验证码 %s", code ? code : "------");
+    s_state = XIAOZHI_STATE_ACTIVATING;
+    if (s_voice_label) lv_label_set_text(s_voice_label, buf);
+}
+
+void ui_xiaozhi_set_press_handler(void (*press)(void *user),
+                                  void (*release)(void *user), void *user)
+{
+    s_press_cb = press;
+    s_release_cb = release;
+    s_press_user = user;
+}
+
+static void demo_timer_cb(lv_timer_t *t)
+{
+    /* 模拟器无固件回调时，按一次走一轮假对话，便于可视化各状态 */
+    int *step = (int *)lv_timer_get_user_data(t);
+    switch ((*step)++) {
+        case 0: ui_xiaozhi_set_state(XIAOZHI_STATE_THINKING); break;
+        case 1: ui_xiaozhi_append_message(XIAOZHI_MSG_USER, "今天天气怎么样？", "10:20"); break;
+        case 2: ui_xiaozhi_set_state(XIAOZHI_STATE_SPEAKING);
+                ui_xiaozhi_append_message(XIAOZHI_MSG_ASSISTANT, "今天多云，气温 26°C。", "10:20"); break;
+        default:
+            ui_xiaozhi_set_state(XIAOZHI_STATE_IDLE);
+            lv_timer_del(t); s_demo_timer = NULL; lv_free(step); break;
+    }
+}
+
+static void mic_pressed_cb(lv_event_t *e)
+{
+    (void)e;
+    if (s_press_cb) { s_press_cb(s_press_user); return; }
+    /* 模拟器回退：进入聆听并启动 demo */
+    ui_xiaozhi_set_state(XIAOZHI_STATE_LISTENING);
+}
+
+static void mic_released_cb(lv_event_t *e)
+{
+    (void)e;
+    if (s_release_cb) { s_release_cb(s_press_user); return; }
+    if (s_demo_timer) return;
+    int *step = lv_malloc(sizeof(int)); *step = 0;
+    s_demo_timer = lv_timer_create(demo_timer_cb, 700, step);
 }
 
 lv_obj_t *ui_page12_xiaozhi_ai_create(void) {
@@ -153,11 +340,32 @@ lv_obj_t *ui_page12_xiaozhi_ai_create(void) {
     lv_obj_set_style_bg_opa(s_chat, LV_OPA_TRANSP, 0);
     lv_obj_set_style_pad_all(s_chat, 0, 0);
 
-    ui_img_size(s, &xiaozhi_mic_voice, 34, 202, 412, 87);
+    /* Task 6: 创建波纹对象（在麦克风图标下层） */
+    for (int i = 0; i < RIPPLE_COUNT; i++) {
+        s_ripple[i] = lv_obj_create(s);
+        lv_obj_remove_style_all(s_ripple[i]);
+        lv_obj_add_flag(s_ripple[i], LV_OBJ_FLAG_HIDDEN);
+        lv_obj_remove_flag(s_ripple[i], LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_style_border_width(s_ripple[i], 2, 0);
+        lv_obj_set_style_border_color(s_ripple[i], lv_color_hex(0x25F4FF), 0);
+        lv_obj_set_style_bg_opa(s_ripple[i], LV_OPA_TRANSP, 0);
+    }
+
+    s_mic_img = ui_img_size(s, &xiaozhi_mic_voice, 34, 202, 412, 87);
     s_voice_label = ui_label(s, "按住说话", 210, 292, 62, &font_ui_11_500,
                              lv_color_hex(0x25F4FF), LV_TEXT_ALIGN_CENTER);
 
     ui_hotzone(s, 12, 14, 38, 40, ui_back_cb, (void *)(intptr_t)12);
+
+    lv_obj_t *mic_zone = lv_obj_create(s);
+    lv_obj_remove_style_all(mic_zone);
+    lv_obj_set_pos(mic_zone, 180, 200);
+    lv_obj_set_size(mic_zone, 120, 110);
+    lv_obj_add_flag(mic_zone, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_bg_opa(mic_zone, LV_OPA_TRANSP, 0);
+    lv_obj_add_event_cb(mic_zone, mic_pressed_cb, LV_EVENT_PRESSED, NULL);
+    lv_obj_add_event_cb(mic_zone, mic_released_cb, LV_EVENT_RELEASED, NULL);
+    lv_obj_add_event_cb(mic_zone, mic_released_cb, LV_EVENT_PRESS_LOST, NULL);
 
     xiaozhi_chat_t demo = {
         .user_avatar = &xiaozhi_user_avatar,

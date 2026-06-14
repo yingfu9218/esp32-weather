@@ -120,8 +120,17 @@ typedef enum {
     XIAOZHI_MSG_ASSISTANT
 } xiaozhi_message_role_t;
 
-#define XIAOZHI_MESSAGE_MAX 4
-#define XIAOZHI_MESSAGE_TEXT_MAX 160
+typedef enum {
+    XIAOZHI_STATE_UNCONFIGURED,
+    XIAOZHI_STATE_ACTIVATING,
+    XIAOZHI_STATE_IDLE,
+    XIAOZHI_STATE_LISTENING,
+    XIAOZHI_STATE_THINKING,
+    XIAOZHI_STATE_SPEAKING,
+} xiaozhi_state_t;
+
+#define XIAOZHI_MESSAGE_MAX 16
+#define XIAOZHI_MESSAGE_TEXT_MAX 256
 #define XIAOZHI_MESSAGE_TIME_MAX 8
 
 typedef struct {
@@ -139,6 +148,13 @@ typedef struct {
     int message_count;
 } xiaozhi_chat_t;
 void ui_xiaozhi_update(xiaozhi_chat_t *d);
+void ui_xiaozhi_set_state(xiaozhi_state_t state);
+void ui_xiaozhi_append_message(xiaozhi_message_role_t role,
+                               const char *text, const char *time);
+void ui_xiaozhi_update_last_text(const char *text);
+void ui_xiaozhi_show_activation(const char *code);
+void ui_xiaozhi_set_press_handler(void (*press)(void *user),
+                                  void (*release)(void *user), void *user);
 
 /* 电池电量（右上角图标，所有页面共用）。
  * percent: 0-100；charging: 0=未充电, 非0=充电中。*/
