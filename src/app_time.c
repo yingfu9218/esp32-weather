@@ -121,3 +121,11 @@ void app_time_register_sync_observer(void (*cb)(void))
         if (s_time_synced) cb();
     }
 }
+
+void app_time_now_hhmm(char *buf, size_t len)
+{
+    time_t now = time(NULL);
+    struct tm tm;
+    localtime_r(&now, &tm);
+    strftime(buf, len, "%H:%M", &tm);
+}

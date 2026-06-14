@@ -3,10 +3,14 @@
 #include <string.h>
 #include "app_config.h"
 #include "app_wifi.h"
+#include "app_opus.h"
+#include "app_time.h"
+#include "bsp_audio.h"
 #include "cJSON.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "esp_mac.h"
+#include "esp_websocket_client.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "lvgl_port.h"
@@ -20,6 +24,9 @@ static char s_ws_token[96];
 static char s_mac[18];
 static char s_client_id[40];
 static bool s_activating;
+static esp_websocket_client_handle_t s_ws;
+static int s_spk_rate = 24000;
+static volatile bool s_ws_ready;
 
 static void set_ui_state(xiaozhi_state_t st)
 {
@@ -82,6 +89,105 @@ static esp_err_t ota_check(void)
     return s_ws_url[0] ? ESP_OK : ESP_FAIL;
 }
 
+static void ui_append(xiaozhi_message_role_t role, const char *text)
+{
+    char hhmm[8] = "";
+    app_time_now_hhmm(hhmm, sizeof(hhmm));
+    lvgl_port_lock();
+    ui_xiaozhi_append_message(role, text, hhmm);
+    lvgl_port_unlock();
+}
+
+static void handle_text_json(const char *data, int len)
+{
+    cJSON *root = cJSON_ParseWithLength(data, len);
+    if (!root) return;
+    const cJSON *type = cJSON_GetObjectItem(root, "type");
+    if (cJSON_IsString(type)) {
+        if (strcmp(type->valuestring, "hello") == 0) {
+            const cJSON *ap = cJSON_GetObjectItem(root, "audio_params");
+            const cJSON *sr = ap ? cJSON_GetObjectItem(ap, "sample_rate") : NULL;
+            if (cJSON_IsNumber(sr)) s_spk_rate = sr->valueint;
+            app_opus_decoder_reset(s_spk_rate);
+            s_ws_ready = true;
+        } else if (strcmp(type->valuestring, "stt") == 0) {
+            const cJSON *t = cJSON_GetObjectItem(root, "text");
+            if (cJSON_IsString(t)) ui_append(XIAOZHI_MSG_USER, t->valuestring);
+        } else if (strcmp(type->valuestring, "tts") == 0) {
+            const cJSON *st = cJSON_GetObjectItem(root, "state");
+            const cJSON *t = cJSON_GetObjectItem(root, "text");
+            if (cJSON_IsString(st)) {
+                if (strcmp(st->valuestring, "start") == 0) {
+                    bsp_audio_spk_start(s_spk_rate);
+                    set_ui_state(XIAOZHI_STATE_SPEAKING);
+                } else if (strcmp(st->valuestring, "sentence_start") == 0 && cJSON_IsString(t)) {
+                    ui_append(XIAOZHI_MSG_ASSISTANT, t->valuestring);
+                } else if (strcmp(st->valuestring, "stop") == 0) {
+                    bsp_audio_spk_stop();
+                    set_ui_state(XIAOZHI_STATE_IDLE);
+                }
+            }
+        }
+    }
+    cJSON_Delete(root);
+}
+
+static void handle_bin_opus(const uint8_t *data, int len)
+{
+    static int16_t pcm[2048];
+    int n = app_opus_decode(data, len, pcm, sizeof(pcm) / sizeof(pcm[0]));
+    if (n > 0) bsp_audio_spk_write(pcm, n);
+}
+
+static void ws_event_cb(void *arg, esp_event_base_t base, int32_t id, void *event_data)
+{
+    (void)arg;
+    (void)base;
+    esp_websocket_event_data_t *d = event_data;
+    switch (id) {
+        case WEBSOCKET_EVENT_CONNECTED: {
+            const char *hello =
+                "{\"type\":\"hello\",\"version\":1,\"transport\":\"websocket\","
+                "\"audio_params\":{\"format\":\"opus\",\"sample_rate\":16000,"
+                "\"channels\":1,\"frame_duration\":60}}";
+            esp_websocket_client_send_text(s_ws, hello, strlen(hello), portMAX_DELAY);
+            break;
+        }
+        case WEBSOCKET_EVENT_DATA:
+            if (d->op_code == 0x01 && d->data_len > 0)        /* text */
+                handle_text_json(d->data_ptr, d->data_len);
+            else if (d->op_code == 0x02 && d->data_len > 0)   /* binary */
+                handle_bin_opus((const uint8_t *)d->data_ptr, d->data_len);
+            break;
+        case WEBSOCKET_EVENT_DISCONNECTED:
+        case WEBSOCKET_EVENT_CLOSED:
+            s_ws_ready = false;
+            break;
+        default: break;
+    }
+}
+
+static esp_err_t ws_connect(void)
+{
+    if (s_ws) { esp_websocket_client_destroy(s_ws); s_ws = NULL; }
+    char headers[256];
+    snprintf(headers, sizeof(headers),
+        "Authorization: Bearer %s\r\nProtocol-Version: 1\r\n"
+        "Device-Id: %s\r\nClient-Id: %s\r\n",
+        s_ws_token[0] ? s_ws_token : "test-token", s_mac, s_client_id);
+    esp_websocket_client_config_t cfg = {
+        .uri = s_ws_url,
+        .headers = headers,
+        .reconnect_timeout_ms = 3000,
+        .network_timeout_ms = 8000,
+        .buffer_size = 4096,
+    };
+    s_ws = esp_websocket_client_init(&cfg);
+    if (!s_ws) return ESP_FAIL;
+    esp_websocket_register_events(s_ws, WEBSOCKET_EVENT_ANY, ws_event_cb, NULL);
+    return esp_websocket_client_start(s_ws);
+}
+
 /* OTA 任务：未配置→提示；激活中→定时重试直到绑定 */
 static void xiaozhi_task(void *arg)
 {
@@ -99,9 +205,9 @@ static void xiaozhi_task(void *arg)
 
         if (ota_check() == ESP_OK && !s_activating) {
             ESP_LOGI(TAG, "activated, ws=%s", s_ws_url);
+            if (!s_ws_ready) ws_connect();
             set_ui_state(XIAOZHI_STATE_IDLE);
-            /* Task 11 起在此连接 WebSocket，本步先停在这里 */
-            vTaskDelay(pdMS_TO_TICKS(10000));
+            vTaskDelay(pdMS_TO_TICKS(10000));   /* 保持；断线由组件自动重连 */
         } else {
             vTaskDelay(pdMS_TO_TICKS(5000));  /* 等后台绑定后重试 */
         }
