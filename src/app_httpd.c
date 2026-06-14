@@ -13,7 +13,7 @@ static const char *TAG = "app_httpd";
 extern const char bg_html_start[] asm("_binary_bg_html_start");
 extern const char bg_html_end[]   asm("_binary_bg_html_end");
 
-#define BODY_MAX 512
+#define BODY_MAX 1024
 
 static esp_err_t read_body(httpd_req_t *req, char *buf, size_t cap)
 {
