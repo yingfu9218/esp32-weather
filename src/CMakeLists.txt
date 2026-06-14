@@ -53,5 +53,7 @@ idf_component_register(
         mbedtls
         json
         nvs_flash
+        esp_websocket_client
+        esp-opus
         lvgl
 )

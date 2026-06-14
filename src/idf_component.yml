@@ -1,4 +1,6 @@
 dependencies:
   espressif/esp_lcd_st7796: "^1.4.0"
+  espressif/esp_websocket_client: ">=1.2.0,<1.6.0"
+  78/esp-opus: "^1.0.5"
   idf:
     version: ">=5.0"
