@@ -17,7 +17,12 @@ ICON = ["icon_back","icon_refresh","icon_location","icon_drop","icon_calendar",
         "icon_settings_sun","icon_settings_info","icon_settings_network",
         "icon_settings_service",
         "icon_wx_sunny","icon_wx_partly","icon_wx_cloudy","icon_wx_rain",
-        "icon_wx_thunder","icon_wx_snow"]
+        "icon_wx_thunder","icon_wx_snow",
+        # 电池电量状态切图（battery.pen 页面11 导出，6 档 x 充电/非充电）
+        "bat_0","bat_10","bat_25","bat_50","bat_75","bat_100",
+        "bat_0_chg","bat_10_chg","bat_25_chg","bat_50_chg","bat_75_chg","bat_100_chg",
+        # 小智 AI 页面资源（页面结构由小智ai.pen 中的真实节点还原）
+        "xiaozhi_bg_decor","xiaozhi_mic_voice","xiaozhi_user_avatar","xiaozhi_robot_avatar"]
 
 def main():
     os.makedirs(OUT, exist_ok=True)

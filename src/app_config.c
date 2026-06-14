@@ -15,6 +15,8 @@
 #define K_DOMAIN "claude_dom"
 #define K_APPID "claude_app"
 #define K_HOST_IP "host_ip"
+#define K_BRIGHT "bright"
+#define K_AUTOBRIGHT "auto_bright"
 #define CFG_MAX_OBSERVERS 4
 
 static const char *TAG = "app_config";
@@ -114,4 +116,46 @@ void app_config_register_observer(void (*cb)(void))
     if (cb && s_observer_count < CFG_MAX_OBSERVERS) {
         s_observers[s_observer_count++] = cb;
     }
+}
+
+esp_err_t app_config_load_brightness(int *level, int *auto_brightness)
+{
+    ESP_RETURN_ON_ERROR(ensure_nvs(), TAG, "nvs");
+
+    nvs_handle_t h = 0;
+    esp_err_t err = nvs_open(CFG_NS, NVS_READONLY, &h);
+    if (err == ESP_ERR_NVS_NOT_FOUND) return ESP_OK;  // 还没存过，保留默认
+    if (err != ESP_OK) return err;
+
+    int32_t v = 0;
+    if (level && nvs_get_i32(h, K_BRIGHT, &v) == ESP_OK) {
+        if (v < 5) v = 5;
+        if (v > 100) v = 100;
+        *level = (int)v;
+    }
+    if (auto_brightness && nvs_get_i32(h, K_AUTOBRIGHT, &v) == ESP_OK) {
+        *auto_brightness = v ? 1 : 0;
+    }
+    nvs_close(h);
+    return ESP_OK;
+}
+
+esp_err_t app_config_save_brightness(int level, int auto_brightness)
+{
+    if (level < 5) level = 5;
+    if (level > 100) level = 100;
+    ESP_RETURN_ON_ERROR(ensure_nvs(), TAG, "nvs");
+
+    nvs_handle_t h = 0;
+    ESP_RETURN_ON_ERROR(nvs_open(CFG_NS, NVS_READWRITE, &h), TAG, "open");
+    esp_err_t err = nvs_set_i32(h, K_BRIGHT, level);
+    if (err == ESP_OK) err = nvs_set_i32(h, K_AUTOBRIGHT, auto_brightness ? 1 : 0);
+    if (err == ESP_OK) err = nvs_commit(h);
+    nvs_close(h);
+    if (err == ESP_OK) {
+        ESP_LOGI(TAG, "saved brightness: level=%d auto=%d", level, auto_brightness ? 1 : 0);
+    } else {
+        ESP_LOGW(TAG, "save brightness failed: %s", esp_err_to_name(err));
+    }
+    return err;
 }

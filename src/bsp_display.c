@@ -13,7 +13,7 @@
 
 #include "esp_lcd_st7796.h"
 
-#define BL_PIN 7
+#include "bsp_backlight.h"
 
 #define LCD_PIN_RST  9
 #define LCD_PIN_CS   10
@@ -35,20 +35,6 @@
 
 static const char *TAG = "bsp_display";
 
-static esp_err_t init_backlight(void)
-{
-    gpio_config_t conf = {
-        .pin_bit_mask = (1ULL << BL_PIN),
-        .mode = GPIO_MODE_OUTPUT,
-        .pull_up_en = GPIO_PULLUP_DISABLE,
-        .pull_down_en = GPIO_PULLDOWN_DISABLE,
-        .intr_type = GPIO_INTR_DISABLE,
-    };
-    ESP_RETURN_ON_ERROR(gpio_config(&conf), TAG, "backlight gpio_config failed");
-    gpio_set_level(BL_PIN, 1);
-    return ESP_OK;
-}
-
 esp_err_t bsp_display_init(esp_lcd_panel_handle_t *out_panel,
                            esp_lcd_panel_io_handle_t *out_io)
 {
@@ -57,7 +43,7 @@ esp_err_t bsp_display_init(esp_lcd_panel_handle_t *out_panel,
     *out_panel = NULL;
     *out_io = NULL;
 
-    ESP_RETURN_ON_ERROR(init_backlight(), TAG, "backlight init failed");
+    ESP_RETURN_ON_ERROR(bsp_backlight_init(), TAG, "backlight init failed");
 
     spi_bus_config_t buscfg = {
         .mosi_io_num = LCD_PIN_MOSI,

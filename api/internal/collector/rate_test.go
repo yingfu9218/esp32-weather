@@ -1,6 +1,10 @@
 package collector
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/shirou/gopsutil/v4/net"
+)
 
 func TestMbps(t *testing.T) {
 	tests := []struct {
@@ -38,5 +42,43 @@ func TestComputeRatesNormal(t *testing.T) {
 	up, down := computeRates(prev, curr, 1)
 	if up != 1.0 || down != 2.0 {
 		t.Fatalf("want up=1,down=2; got up=%v,down=%v", up, down)
+	}
+}
+
+func TestComputeNetworkRatesUsesConfiguredInterfaceOnly(t *testing.T) {
+	prev := map[string]netSample{
+		"en0":     {bytesSent: 1_000_000, bytesRecv: 2_000_000, valid: true},
+		"utun0":   {bytesSent: 5_000_000, bytesRecv: 9_000_000, valid: true},
+		"docker0": {bytesSent: 7_000_000, bytesRecv: 11_000_000, valid: true},
+	}
+	counters := []net.IOCountersStat{
+		{Name: "en0", BytesSent: 1_125_000, BytesRecv: 2_250_000},
+		{Name: "utun0", BytesSent: 6_000_000, BytesRecv: 11_000_000},
+		{Name: "docker0", BytesSent: 9_000_000, BytesRecv: 14_000_000},
+	}
+
+	name, up, down, ok := computeNetworkRates(counters, prev, "en0", 1)
+	if !ok || name != "en0" || up != 1.0 || down != 2.0 {
+		t.Fatalf("configured interface got name=%q up=%v down=%v ok=%v", name, up, down, ok)
+	}
+}
+
+func TestComputeNetworkRatesAutoChoosesSingleActiveInterface(t *testing.T) {
+	prev := map[string]netSample{
+		"en0":     {bytesSent: 1_000_000, bytesRecv: 2_000_000, valid: true},
+		"utun0":   {bytesSent: 5_000_000, bytesRecv: 9_000_000, valid: true},
+		"docker0": {bytesSent: 7_000_000, bytesRecv: 11_000_000, valid: true},
+		"lo0":     {bytesSent: 20_000_000, bytesRecv: 20_000_000, valid: true},
+	}
+	counters := []net.IOCountersStat{
+		{Name: "en0", BytesSent: 1_125_000, BytesRecv: 2_250_000},
+		{Name: "utun0", BytesSent: 5_250_000, BytesRecv: 9_250_000},
+		{Name: "docker0", BytesSent: 7_500_000, BytesRecv: 11_500_000},
+		{Name: "lo0", BytesSent: 25_000_000, BytesRecv: 25_000_000},
+	}
+
+	name, up, down, ok := computeNetworkRates(counters, prev, "", 1)
+	if !ok || name != "en0" || up != 1.0 || down != 2.0 {
+		t.Fatalf("auto interface got name=%q up=%v down=%v ok=%v", name, up, down, ok)
 	}
 }

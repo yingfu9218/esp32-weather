@@ -28,6 +28,7 @@ func TestMetricsEndpoint(t *testing.T) {
 	snap.Disk.Path = "/"
 	snap.Network.UpMbps = 12.5
 	snap.Network.DownMbps = 38.6
+	snap.Network.Iface = "en0"
 	snap.UptimeSeconds = 477360
 	snap.CollectedAt = 1749567600
 
@@ -49,7 +50,7 @@ func TestMetricsEndpoint(t *testing.T) {
 	}
 	if got.CPU.GHz != 2.11 || got.Network.UpMbps != 12.5 ||
 		got.Memory.TotalBytes != 17179869184 || got.UptimeSeconds != 477360 ||
-		got.Disk.Path != "/" {
+		got.Disk.Path != "/" || got.Network.Iface != "en0" {
 		t.Fatalf("JSON round-trip mismatch: %+v", got)
 	}
 }

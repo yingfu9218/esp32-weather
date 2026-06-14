@@ -14,4 +14,15 @@ void ui_register_claude_active_cb(void (*cb)(bool active));
 // page4 内部在 LOADED/UNLOADED 时调用（未注册则空操作）
 void ui_claude_active_notify(bool active);
 
+// page9（主机监控页）显示/隐藏时触发；固件注册以控制抓取。
+void ui_register_host_active_cb(void (*cb)(bool active));
+// page9 内部在 LOADED/UNLOADED 或刷新点击时调用（未注册则空操作）。
+void ui_host_active_notify(bool active);
+
+// 亮度页（page8）滑块/开关变化时触发；固件注册以应用背光并持久化。
+// commit=0：拖动中（仅实时调光，不落盘）；commit=1：松手/开关切换（应保存）。
+void ui_register_brightness_cb(void (*cb)(int level, int auto_brightness, int commit));
+// page8 内部在交互时调用（未注册则空操作）
+void ui_brightness_notify(int level, int auto_brightness, int commit);
+
 #endif

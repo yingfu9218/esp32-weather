@@ -29,7 +29,7 @@ void ui_clock_update(weather_clock_data_t *d) {
     lv_label_set_text(l_wx, d->weather);
     snprintf(b, sizeof b, "%d°C", d->temperature);
     lv_label_set_text(l_temp, b);
-    snprintf(b, sizeof b, "体感 %d°C", d->feels_like);
+    snprintf(b, sizeof b, "室外 %d°C", d->outdoor_temperature);
     lv_label_set_text(l_feel, b);
     snprintf(b, sizeof b, "%d%%", d->humidity);
     lv_label_set_text(l_hum, b);
@@ -38,20 +38,21 @@ void ui_clock_update(weather_clock_data_t *d) {
 
 void ui_clock_sensor_update(int temperature, int humidity) {
     char b[32];
-    if (!l_temp || !l_feel || !l_hum) return;
+    if (!l_temp || !l_hum) return;
 
     snprintf(b, sizeof b, "%d°C", temperature);
     lv_label_set_text(l_temp, b);
-    snprintf(b, sizeof b, "体感 %d°C", temperature);
-    lv_label_set_text(l_feel, b);
     snprintf(b, sizeof b, "%d%%", humidity);
     lv_label_set_text(l_hum, b);
 }
 
-void ui_clock_weather_update(const char *weather_text, weather_icon_t icon) {
-    if (!l_wx || !i_wx) return;
+void ui_clock_weather_update(const char *weather_text, weather_icon_t icon, int outdoor_temperature) {
+    char b[32];
+    if (!l_wx || !i_wx || !l_feel) return;
     lv_label_set_text(l_wx, weather_text);
     lv_image_set_src(i_wx, ui_weather_icon(icon));
+    snprintf(b, sizeof b, "室外 %d°C", outdoor_temperature);
+    lv_label_set_text(l_feel, b);
 }
 
 void ui_clock_time_update(const char *date, const char *weekday, const char *time_str) {

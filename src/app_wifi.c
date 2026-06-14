@@ -13,6 +13,7 @@
 #include "esp_wifi_types.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
+#include "freertos/task.h"
 #include "lvgl_port.h"
 #include "nvs.h"
 #include "nvs_flash.h"
@@ -22,6 +23,7 @@
 #define APP_WIFI_SCAN_MAX 16
 #define APP_WIFI_UI_MAX WIFI_AP_LIST_MAX
 #define APP_WIFI_RETRY_MAX 2
+#define APP_WIFI_RECONNECT_PERIOD_MS 10000
 #define APP_WIFI_NVS_NAMESPACE "wifi_cfg"
 #define APP_WIFI_NVS_SSID "ssid"
 #define APP_WIFI_NVS_PASSWORD "password"
@@ -37,6 +39,7 @@ static bool s_scanning;
 static bool s_manual_disconnect;
 static bool s_pending_save;
 static bool s_user_connect;
+static bool s_reconnect_pending;
 static int s_retry_count;
 static int s_ap_count;
 static int s_selected_index = -1;
@@ -52,6 +55,9 @@ static char s_dns[16];
 static char s_target_ssid[33];
 static char s_target_password[64];
 static char s_connect_status[16];
+static TaskHandle_t s_reconnect_task;
+
+static esp_err_t start_connect(const char *ssid, const char *password, bool save, bool user_connect);
 
 static void state_lock(void)
 {
@@ -159,6 +165,49 @@ static bool load_credentials(char *ssid, size_t ssid_size, char *password, size_
     }
     nvs_close(nvs);
     return err == ESP_OK && ssid[0] != '\0';
+}
+
+static void schedule_saved_reconnect(void)
+{
+    state_lock();
+    s_reconnect_pending = true;
+    TaskHandle_t task = s_reconnect_task;
+    state_unlock();
+
+    if (task) xTaskNotifyGive(task);
+}
+
+static void reconnect_task(void *arg)
+{
+    (void)arg;
+    while (1) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+
+        while (1) {
+            bool should_reconnect;
+
+            state_lock();
+            should_reconnect = s_reconnect_pending && !s_connected && !s_connecting;
+            state_unlock();
+            if (!should_reconnect) break;
+
+            char ssid[33] = {0};
+            char password[64] = {0};
+            if (!load_credentials(ssid, sizeof(ssid), password, sizeof(password))) {
+                ESP_LOGW(TAG, "no saved WiFi credentials, stop reconnect");
+                state_lock();
+                s_reconnect_pending = false;
+                state_unlock();
+                break;
+            }
+
+            ESP_LOGI(TAG, "reconnect saved WiFi: %s", ssid);
+            start_connect(ssid, password, false, false);
+            // 固定退避：连上后 ip/disconnect 会把 pending 清掉，下一轮自然退出；
+            // 若 AP 仍不在，间隔 10s 再试，避免 retry 耗尽后被立即唤醒狂连发热。
+            vTaskDelay(pdMS_TO_TICKS(APP_WIFI_RECONNECT_PERIOD_MS));
+        }
+    }
 }
 
 static void build_wifi_settings(wifi_settings_t *settings)
@@ -307,6 +356,7 @@ static esp_err_t start_connect(const char *ssid, const char *password, bool save
     s_user_connect = user_connect;
     s_retry_count = 0;
     s_manual_disconnect = false;
+    if (user_connect) s_reconnect_pending = false;
     state_unlock();
 
     esp_err_t err = esp_wifi_disconnect();
@@ -401,10 +451,12 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base, int32_t e
     if (event_id != WIFI_EVENT_STA_DISCONNECTED) return;
 
     wifi_event_sta_disconnected_t *disc = (wifi_event_sta_disconnected_t *)event_data;
+    ESP_LOGW(TAG, "STA disconnected: reason=%u", (unsigned)disc->reason);
     bool reconnect = false;
     bool user_connect = false;
     bool password_error = false;
     bool ignored_manual = false;
+    bool saved_reconnect = false;
 
     state_lock();
     if (s_manual_disconnect) {
@@ -427,6 +479,7 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base, int32_t e
             s_connecting = false;
             s_pending_save = false;
             s_user_connect = false;
+            saved_reconnect = !password_error;
         }
     }
     state_unlock();
@@ -437,6 +490,9 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base, int32_t e
         esp_wifi_connect();
     } else if (user_connect) {
         push_connect_status(password_error ? "密码错误" : "连接失败");
+    }
+    if (saved_reconnect) {
+        schedule_saved_reconnect();
     }
     push_wifi_page(false);
     push_netinfo_page();
@@ -463,6 +519,7 @@ static void ip_event_handler(void *arg, esp_event_base_t event_base, int32_t eve
     state_lock();
     s_connected = true;
     s_connecting = false;
+    s_reconnect_pending = false;
     s_retry_count = 0;
     copy_cstr(s_connected_ssid, sizeof(s_connected_ssid), s_target_ssid);
     esp_ip4addr_ntoa(&event->ip_info.ip, s_ip, sizeof(s_ip));
@@ -476,6 +533,7 @@ static void ip_event_handler(void *arg, esp_event_base_t event_base, int32_t eve
     s_pending_save = false;
     s_user_connect = false;
     state_unlock();
+    if (s_reconnect_task) xTaskNotifyGive(s_reconnect_task);
 
     if (should_save) save_credentials(ssid, password);
 
@@ -501,6 +559,9 @@ esp_err_t app_wifi_init(void)
 
     s_lock = xSemaphoreCreateMutex();
     ESP_RETURN_ON_FALSE(s_lock != NULL, ESP_ERR_NO_MEM, TAG, "state mutex create failed");
+    BaseType_t task_ret = xTaskCreate(reconnect_task, "wifi_reconnect", 3072, NULL, 2,
+                                      &s_reconnect_task);
+    ESP_RETURN_ON_FALSE(task_ret == pdPASS, ESP_ERR_NO_MEM, TAG, "reconnect task create failed");
 
     esp_err_t err = nvs_flash_init();
     if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
@@ -529,6 +590,12 @@ esp_err_t app_wifi_init(void)
     ESP_RETURN_ON_ERROR(esp_wifi_set_storage(WIFI_STORAGE_RAM), TAG, "WiFi storage failed");
     ESP_RETURN_ON_ERROR(esp_wifi_set_mode(WIFI_MODE_STA), TAG, "WiFi mode failed");
     ESP_RETURN_ON_ERROR(esp_wifi_start(), TAG, "WiFi start failed");
+    // 关闭 modem-sleep：默认 WIFI_PS_MIN_MODEM 在 CPU/外设负载变重后
+    // 容易错过 beacon 触发 reason=200 BEACON_TIMEOUT 掉线。STA 常驻在线场景关掉更稳。
+    esp_err_t ps_err = esp_wifi_set_ps(WIFI_PS_NONE);
+    if (ps_err != ESP_OK) {
+        ESP_LOGW(TAG, "set ps none failed: %s", esp_err_to_name(ps_err));
+    }
 
     state_lock();
     copy_cstr(s_ip, sizeof(s_ip), "0.0.0.0");
@@ -571,6 +638,18 @@ bool app_wifi_is_connected(void)
     c = s_connected;
     state_unlock();
     return c;
+}
+
+bool app_wifi_get_ip(char *buf, size_t buf_size)
+{
+    bool ok;
+    if (!buf || buf_size == 0) return false;
+
+    state_lock();
+    ok = s_connected && s_ip[0] != '\0' && strcmp(s_ip, "0.0.0.0") != 0;
+    copy_cstr(buf, buf_size, ok ? s_ip : "");
+    state_unlock();
+    return ok;
 }
 
 void app_wifi_register_observer(void (*cb)(bool connected))

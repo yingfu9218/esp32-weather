@@ -23,6 +23,7 @@ func main() {
 	}
 	addr := flag.String("addr", defaultAddr, "listen address host:port (env HOSTMON_ADDR)")
 	interval := flag.Duration("interval", time.Second, "sampling interval, e.g. 1s, 2s")
+	netIface := flag.String("net-iface", os.Getenv("HOSTMON_NET_IFACE"), "network interface to monitor, empty means auto-select (env HOSTMON_NET_IFACE)")
 	flag.Parse()
 
 	gin.SetMode(gin.ReleaseMode)
@@ -30,13 +31,17 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	sampler := collector.New(*interval)
+	sampler := collector.NewWithNetworkInterface(*interval, *netIface)
 	go sampler.Run(ctx)
 
 	srv := &http.Server{Addr: *addr, Handler: httpapi.NewRouter(sampler)}
 
 	go func() {
-		log.Printf("hostmon listening on %s (interval %s)", *addr, *interval)
+		if *netIface == "" {
+			log.Printf("hostmon listening on %s (interval %s, net auto-select)", *addr, *interval)
+		} else {
+			log.Printf("hostmon listening on %s (interval %s, net iface %s)", *addr, *interval, *netIface)
+		}
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("server: %v", err)
 		}

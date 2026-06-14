@@ -7,8 +7,11 @@
 #include <time.h>
 
 #include "cJSON.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/idf_additions.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "lvgl.h"
 #include "lvgl_port.h"
@@ -26,6 +29,8 @@ static const char *TAG = "app_claude";
 static TaskHandle_t s_task;
 static volatile bool s_active;
 static volatile bool s_refresh_once;
+static SemaphoreHandle_t s_cfg_lock;
+static app_config_t s_cfg;
 
 // ---- 落 UI ----
 static char s_daily_cost[40], s_week_cost[40], s_week_date[24];
@@ -76,6 +81,27 @@ static void format_today(char *out, size_t cap)
     snprintf(out, cap, "%d月%d日", tm.tm_mon + 1, tm.tm_mday);
 }
 
+static void config_snapshot_refresh(void)
+{
+    app_config_t cfg;
+    if (app_config_load(&cfg) != ESP_OK) {
+        ESP_LOGW(TAG, "load claude config failed");
+        memset(&cfg, 0, sizeof(cfg));
+    }
+
+    if (s_cfg_lock) xSemaphoreTake(s_cfg_lock, portMAX_DELAY);
+    s_cfg = cfg;
+    if (s_cfg_lock) xSemaphoreGive(s_cfg_lock);
+}
+
+static void config_snapshot_copy(app_config_t *out)
+{
+    if (!out) return;
+    if (s_cfg_lock) xSemaphoreTake(s_cfg_lock, portMAX_DELAY);
+    *out = s_cfg;
+    if (s_cfg_lock) xSemaphoreGive(s_cfg_lock);
+}
+
 static void do_refresh(void)
 {
     if (!app_wifi_is_connected()) {
@@ -87,7 +113,7 @@ static void do_refresh(void)
         return;
     }
     app_config_t cfg;
-    if (app_config_load(&cfg) != ESP_OK) return;
+    config_snapshot_copy(&cfg);
     if (cfg.claude_domain[0] == '\0' || cfg.claude_appid[0] == '\0') {
         ESP_LOGW(TAG, "claude domain/appid empty, skip");
         return;
@@ -160,6 +186,7 @@ static void on_active(bool active)
 
 static void on_config_changed(void)
 {
+    config_snapshot_refresh();
     s_refresh_once = true;
     if (s_task) xTaskNotifyGive(s_task);
 }
@@ -180,8 +207,17 @@ static void on_time_synced(void)
 
 esp_err_t app_claude_init(void)
 {
+    s_cfg_lock = xSemaphoreCreateMutex();
+    if (!s_cfg_lock) return ESP_ERR_NO_MEM;
+    config_snapshot_refresh();
+
     ui_register_claude_active_cb(on_active);
-    BaseType_t ret = xTaskCreate(claude_task, "app_claude", 8192, NULL, 3, &s_task);
+    /*
+     * Keep the large HTTPS worker stack in PSRAM, but never call NVS from it.
+     * NVS flash access disables cache, so do_refresh() uses the RAM snapshot above.
+     */
+    BaseType_t ret = xTaskCreatePinnedToCoreWithCaps(claude_task, "app_claude", 8192, NULL, 3,
+                                                     &s_task, tskNO_AFFINITY, MALLOC_CAP_SPIRAM);
     if (ret != pdPASS) return ESP_ERR_NO_MEM;
 
     app_wifi_register_observer(on_net);

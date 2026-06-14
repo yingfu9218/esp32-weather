@@ -41,16 +41,18 @@ static weather_icon_t map_icon(int code)
 // ---- 落 UI（在 LVGL 上下文执行）----
 static char s_now_text[16];
 static weather_icon_t s_now_icon;
+static int s_now_outdoor_temperature;
 static forecast_data_t s_fc;
 
-static void now_async_cb(void *a) { (void)a; ui_clock_weather_update(s_now_text, s_now_icon); }
+static void now_async_cb(void *a) { (void)a; ui_clock_weather_update(s_now_text, s_now_icon, s_now_outdoor_temperature); }
 static void fc_async_cb(void *a)  { (void)a; ui_forecast_update(&s_fc); }
 
-static void push_now(const char *text, weather_icon_t icon)
+static void push_now(const char *text, weather_icon_t icon, int outdoor_temperature)
 {
     strncpy(s_now_text, text, sizeof(s_now_text) - 1);
     s_now_text[sizeof(s_now_text) - 1] = '\0';
     s_now_icon = icon;
+    s_now_outdoor_temperature = outdoor_temperature;
     lvgl_port_lock(); lv_async_call(now_async_cb, NULL); lvgl_port_unlock();
 }
 
@@ -79,8 +81,9 @@ static bool fetch_now(const char *region, char *buf)
     bool ok = false;
     if (now) {
         int code = atoi(jstr(now, "icon"));
-        push_now(jstr(now, "text"), map_icon(code));
-        ESP_LOGI(TAG, "weather now updated: %s icon=%d", jstr(now, "text"), code);
+        int outdoor_temperature = atoi(jstr(now, "temp"));
+        push_now(jstr(now, "text"), map_icon(code), outdoor_temperature);
+        ESP_LOGI(TAG, "weather now updated: %s icon=%d temp=%d", jstr(now, "text"), code, outdoor_temperature);
         ok = true;
     } else {
         ESP_LOGW(TAG, "weather now parse failed");
@@ -182,6 +185,11 @@ void app_weather_notify(void)
 
 esp_err_t app_weather_init(void)
 {
+    /*
+     * Keep this stack in internal RAM: do_refresh() reads NVS via app_config_load().
+     * NVS flash access temporarily disables cache, so a PSRAM stack can trip
+     * esp_task_stack_is_sane_cache_disabled().
+     */
     BaseType_t ret = xTaskCreate(weather_task, "app_weather", 16384, NULL, 3, &s_task);
     if (ret != pdPASS) return ESP_ERR_NO_MEM;
 

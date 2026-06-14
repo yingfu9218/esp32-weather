@@ -2,14 +2,16 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
 
 #include "app_config.h"
+#include "app_wifi.h"
 #include "../assets/ui_assets.h"
 #include "../ui.h"
 #include "../ui_fonts.h"
 #include "../ui_theme.h"
 
-static lv_obj_t *ta_key, *l_status, *kb;
+static lv_obj_t *ta_key, *l_status, *l_address, *kb;
 
 static const char * const kb_lower_map[] = {
     "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "\n",
@@ -62,6 +64,20 @@ static void keyboard_hide(void)
     if (kb) lv_obj_add_flag(kb, LV_OBJ_FLAG_HIDDEN);
 }
 
+static void address_label_update(void)
+{
+    if (!l_address) return;
+
+    char ip[16] = "";
+    char text[48];
+    if (app_wifi_get_ip(ip, sizeof(ip))) {
+        snprintf(text, sizeof(text), "访问地址：http://%s:8080", ip);
+    } else {
+        snprintf(text, sizeof(text), "访问地址：http://ip:8080");
+    }
+    lv_label_set_text(l_address, text);
+}
+
 static void key_tap_cb(lv_event_t *e)
 {
     (void)e;
@@ -111,6 +127,7 @@ static void screen_loaded_cb(lv_event_t *e)
     (void)e;
     keyboard_hide();
     lv_label_set_text(l_status, "");
+    address_label_update();
     lv_async_call(service_load_async_cb, NULL);
 }
 
@@ -128,6 +145,7 @@ lv_obj_t *ui_page11_service_create(void)
     ui_panel(s, 74, 200, 366, 36, 5, lv_color_hex(0x0A63E8), C_BG, 0);
     ui_label(s, "保存", 74, 209, 366, &font_ui_16_700, C_TXT, LV_TEXT_ALIGN_CENTER);
     ui_hotzone(s, 74, 200, 366, 36, save_cb, NULL);
+    l_address = ui_label(s, "访问地址：http://ip:8080", 26, 246, 420, &font_ui_13_500, C_TXT2, LV_TEXT_ALIGN_CENTER);
     l_status = ui_label(s, "", 26, 176, 420, &font_ui_14_500, C_TXT2, LV_TEXT_ALIGN_CENTER);
     ui_hotzone(s, 18, 14, 36, 40, ui_back_cb, (void *)(intptr_t)11);
 

@@ -39,6 +39,7 @@ type DiskMetrics struct {
 type NetworkMetrics struct {
 	UpMbps   float64 `json:"up_mbps"`
 	DownMbps float64 `json:"down_mbps"`
+	Iface    string  `json:"iface,omitempty"`
 }
 
 // Snapshot 是一次采样得到的完整指标集合。
@@ -54,16 +55,27 @@ type Snapshot struct {
 // Sampler 定期采集指标，并缓存最近一次 Snapshot。
 type Sampler struct {
 	interval time.Duration
+	netIface string
 
 	mu   sync.RWMutex
 	snap Snapshot
 
-	prevNet netSample
+	prevNetByIface map[string]netSample
 }
 
 // New 返回一个按指定间隔采样的 Sampler。
 func New(interval time.Duration) *Sampler {
-	return &Sampler{interval: interval}
+	return NewWithNetworkInterface(interval, "")
+}
+
+// NewWithNetworkInterface 返回一个按指定间隔采样的 Sampler。
+// netIface 为空时自动选择当前流量最大的非虚拟接口；非空时只统计该接口。
+func NewWithNetworkInterface(interval time.Duration, netIface string) *Sampler {
+	return &Sampler{
+		interval:       interval,
+		netIface:       netIface,
+		prevNetByIface: make(map[string]netSample),
+	}
 }
 
 // Get 返回最近一次快照，可安全并发调用。
@@ -137,14 +149,17 @@ func (s *Sampler) sampleOnce() {
 		snap.Disk.Path = path
 	}
 
-	if counters, err := net.IOCounters(false); err != nil {
+	if counters, err := net.IOCounters(true); err != nil {
 		log.Printf("collector: net: %v", err)
 	} else if len(counters) > 0 {
-		curr := netSample{bytesSent: counters[0].BytesSent, bytesRecv: counters[0].BytesRecv, valid: true}
-		up, down := computeRates(s.prevNet, curr, s.interval.Seconds())
-		snap.Network.UpMbps = up
-		snap.Network.DownMbps = down
-		s.prevNet = curr
+		if name, up, down, ok := computeNetworkRates(counters, s.prevNetByIface, s.netIface, s.interval.Seconds()); ok {
+			snap.Network.UpMbps = up
+			snap.Network.DownMbps = down
+			snap.Network.Iface = name
+		} else if s.netIface != "" {
+			log.Printf("collector: net interface %q not found", s.netIface)
+		}
+		updateNetworkSamples(s.prevNetByIface, counters)
 	}
 
 	if up, err := host.Uptime(); err != nil {

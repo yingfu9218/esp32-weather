@@ -2,13 +2,24 @@ file(GLOB UI_SRC
     "../ui/*.c"
     "../ui/pages/*.c"
     "../ui/assets/*.c")
+list(APPEND UI_SRC
+    "${CMAKE_CURRENT_LIST_DIR}/../ui/pages/ui_page12_xiaozhi_ai.c"
+    "${CMAKE_CURRENT_LIST_DIR}/../ui/assets/xiaozhi_bg_decor.c"
+    "${CMAKE_CURRENT_LIST_DIR}/../ui/assets/xiaozhi_mic_voice.c"
+    "${CMAKE_CURRENT_LIST_DIR}/../ui/assets/xiaozhi_robot_avatar.c"
+    "${CMAKE_CURRENT_LIST_DIR}/../ui/assets/xiaozhi_user_avatar.c")
+list(REMOVE_DUPLICATES UI_SRC)
 
 idf_component_register(
     SRCS
         "main.c"
         "bsp_display.c"
+        "bsp_backlight.c"
         "bsp_touch.c"
         "app_aht20.c"
+        "app_battery.c"
+        "app_brightness.c"
+        "app_button.c"
         "app_wifi.c"
         "app_config.c"
         "app_httpd.c"
@@ -16,6 +27,8 @@ idf_component_register(
         "app_http.c"
         "app_weather.c"
         "app_claude.c"
+        "app_host_monitor.c"
+        "app_host_monitor_format.c"
         "lvgl_port.c"
         ${UI_SRC}
     INCLUDE_DIRS
@@ -27,6 +40,7 @@ idf_component_register(
         "web/bg.html"
     PRIV_REQUIRES
         driver
+        esp_adc
         esp_timer
         esp_lcd
         esp_event

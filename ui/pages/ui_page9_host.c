@@ -48,6 +48,17 @@ void ui_host_update(host_monitor_t *d) {
     lv_label_set_text(l_uptime, d->uptime);
 }
 
+static void host_screen_event_cb(lv_event_t *e) {
+    lv_event_code_t code = lv_event_get_code(e);
+    if (code == LV_EVENT_SCREEN_LOADED) ui_host_active_notify(true);
+    else if (code == LV_EVENT_SCREEN_UNLOADED) ui_host_active_notify(false);
+}
+
+static void host_refresh_cb(lv_event_t *e) {
+    (void)e;
+    ui_host_active_notify(true);
+}
+
 lv_obj_t *ui_page9_host_create(void) {
     lv_obj_t *s = lv_obj_create(NULL);
     ui_screen_base(s);
@@ -72,9 +83,11 @@ lv_obj_t *ui_page9_host_create(void) {
     l_down = ui_label(s, "", 344, 184, 95, &font_ui_14_500, C_TXT, LV_TEXT_ALIGN_LEFT);
     l_uptime = ui_label(s, "", 146, 284, 220, &font_ui_16_500, C_TXT, LV_TEXT_ALIGN_CENTER);
     ui_hotzone(s, 18, 14, 36, 40, ui_back_cb, (void *)(intptr_t)9);
-    host_monitor_t demo = {35, "2.1 GHz", 62, "9.8 / 16 GB", 48, "256 / 512 GB",
-                           "↑  12.5 Mbps", "↓  38.6 Mbps",
-                           "运行时间： 5 天 12 小时 36 分钟"};
-    ui_host_update(&demo);
+    ui_hotzone(s, 434, 10, 40, 40, host_refresh_cb, NULL);
+    lv_obj_add_event_cb(s, host_screen_event_cb, LV_EVENT_SCREEN_LOADED, NULL);
+    lv_obj_add_event_cb(s, host_screen_event_cb, LV_EVENT_SCREEN_UNLOADED, NULL);
+    host_monitor_t initial = {0, "-- GHz", 0, "-- / -- GB", 0, "-- / -- GB",
+                              "↑ 0.0 Mbps", "↓ 0.0 Mbps", "运行时间：--"};
+    ui_host_update(&initial);
     return s;
 }

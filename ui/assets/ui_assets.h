@@ -23,6 +23,16 @@ LV_IMAGE_DECLARE(icon_settings_network); LV_IMAGE_DECLARE(icon_settings_service)
 LV_IMAGE_DECLARE(icon_wx_sunny); LV_IMAGE_DECLARE(icon_wx_partly);
 LV_IMAGE_DECLARE(icon_wx_cloudy); LV_IMAGE_DECLARE(icon_wx_rain);
 LV_IMAGE_DECLARE(icon_wx_thunder); LV_IMAGE_DECLARE(icon_wx_snow);
+LV_IMAGE_DECLARE(xiaozhi_bg_decor); LV_IMAGE_DECLARE(xiaozhi_mic_voice);
+LV_IMAGE_DECLARE(xiaozhi_user_avatar); LV_IMAGE_DECLARE(xiaozhi_robot_avatar);
+
+/* 电池电量状态切图（battery.pen 页面11 导出，6 档 x 充电/非充电） */
+LV_IMAGE_DECLARE(bat_0);   LV_IMAGE_DECLARE(bat_10);   LV_IMAGE_DECLARE(bat_25);
+LV_IMAGE_DECLARE(bat_50);  LV_IMAGE_DECLARE(bat_75);   LV_IMAGE_DECLARE(bat_100);
+LV_IMAGE_DECLARE(bat_0_chg);  LV_IMAGE_DECLARE(bat_10_chg);  LV_IMAGE_DECLARE(bat_25_chg);
+LV_IMAGE_DECLARE(bat_50_chg); LV_IMAGE_DECLARE(bat_75_chg);  LV_IMAGE_DECLARE(bat_100_chg);
 
 const lv_image_dsc_t *ui_weather_icon(weather_icon_t w);
+/* 按电量百分比(0-100)与是否充电，返回对应的电池切图 */
+const lv_image_dsc_t *ui_battery_icon(int percent, int charging);
 #endif

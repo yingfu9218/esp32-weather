@@ -1,11 +1,15 @@
 #include "esp_err.h"
 #include "esp_log.h"
 #include "app_aht20.h"
+#include "app_battery.h"
+#include "app_brightness.h"
+#include "app_button.h"
 #include "app_wifi.h"
 #include "app_httpd.h"
 #include "app_time.h"
 #include "app_weather.h"
 #include "app_claude.h"
+#include "app_host_monitor.h"
 #include "lvgl_port.h"
 
 static const char *TAG = "app";
@@ -13,6 +17,14 @@ static const char *TAG = "app";
 void app_main(void)
 {
     ESP_ERROR_CHECK(lvgl_port_init());
+    esp_err_t brightness_ret = app_brightness_init();
+    if (brightness_ret != ESP_OK) {
+        ESP_LOGE(TAG, "brightness init failed: %s", esp_err_to_name(brightness_ret));
+    }
+    esp_err_t button_ret = app_button_init();
+    if (button_ret != ESP_OK) {
+        ESP_LOGE(TAG, "button init failed: %s", esp_err_to_name(button_ret));
+    }
     esp_err_t wifi_ret = app_wifi_init();
     if (wifi_ret != ESP_OK) {
         ESP_LOGE(TAG, "WiFi init failed: %s", esp_err_to_name(wifi_ret));
@@ -20,6 +32,10 @@ void app_main(void)
     esp_err_t aht20_ret = app_aht20_init();
     if (aht20_ret != ESP_OK) {
         ESP_LOGE(TAG, "AHT20 init failed: %s", esp_err_to_name(aht20_ret));
+    }
+    esp_err_t battery_ret = app_battery_init();
+    if (battery_ret != ESP_OK) {
+        ESP_LOGE(TAG, "battery init failed: %s", esp_err_to_name(battery_ret));
     }
     esp_err_t httpd_ret = app_httpd_start();
     if (httpd_ret != ESP_OK) {
@@ -36,6 +52,10 @@ void app_main(void)
     esp_err_t claude_ret = app_claude_init();
     if (claude_ret != ESP_OK) {
         ESP_LOGE(TAG, "claude init failed: %s", esp_err_to_name(claude_ret));
+    }
+    esp_err_t host_monitor_ret = app_host_monitor_init();
+    if (host_monitor_ret != ESP_OK) {
+        ESP_LOGE(TAG, "host monitor init failed: %s", esp_err_to_name(host_monitor_ret));
     }
     ESP_LOGI(TAG, "LVGL weather UI started");
 }

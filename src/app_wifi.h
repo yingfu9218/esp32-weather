@@ -2,6 +2,7 @@
 #define APP_WIFI_H
 
 #include <stdbool.h>
+#include <stddef.h>
 
 #include "esp_err.h"
 
@@ -12,6 +13,7 @@ void app_wifi_scan(void);
 void app_wifi_select_ap(int index);
 void app_wifi_connect_selected(const char *password, bool save);
 bool app_wifi_is_connected(void);
+bool app_wifi_get_ip(char *buf, size_t buf_size);
 // 网络上线/下线时回调（connected=true 表示刚拿到 IP）
 void app_wifi_register_observer(void (*cb)(bool connected));
 

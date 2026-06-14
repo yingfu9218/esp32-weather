@@ -4,6 +4,7 @@
 
 #include "pages/ui_page10_netinfo.h"
 #include "pages/ui_page11_service.h"
+#include "pages/ui_page12_xiaozhi_ai.h"
 #include "pages/ui_page1_menu.h"
 #include "pages/ui_page2_clock.h"
 #include "pages/ui_page3_forecast.h"
@@ -13,9 +14,10 @@
 #include "pages/ui_page7_wifi_pw.h"
 #include "pages/ui_page8_brightness.h"
 #include "pages/ui_page9_host.h"
+#include "ui_battery.h"
 
-static lv_obj_t *s_screen[12];
-static const int s_parent[12] = {0, 0, 1, 1, 1, 1, 5, 6, 5, 1, 5, 5};
+static lv_obj_t *s_screen[13];
+static const int s_parent[13] = {0, 0, 1, 1, 1, 1, 5, 6, 5, 1, 5, 5, 1};
 
 static void (*s_claude_active_cb)(bool active);
 
@@ -27,11 +29,36 @@ void ui_claude_active_notify(bool active) {
     if (s_claude_active_cb) s_claude_active_cb(active);
 }
 
+static void (*s_host_active_cb)(bool active);
+
+void ui_register_host_active_cb(void (*cb)(bool active)) {
+    s_host_active_cb = cb;
+}
+
+void ui_host_active_notify(bool active) {
+    if (s_host_active_cb) s_host_active_cb(active);
+}
+
+static void (*s_brightness_cb)(int level, int auto_brightness, int commit);
+
+void ui_register_brightness_cb(void (*cb)(int level, int auto_brightness, int commit)) {
+    s_brightness_cb = cb;
+}
+
+void ui_brightness_notify(int level, int auto_brightness, int commit) {
+    if (s_brightness_cb) s_brightness_cb(level, auto_brightness, commit);
+}
+
 lv_obj_t *ui_screen_get(int page) {
     if (page == 11 && !s_screen[11]) {
         s_screen[11] = ui_page11_service_create();
+        ui_battery_attach(s_screen[11]);
     }
-    if (page < 1 || page > 11 || !s_screen[page]) return s_screen[1];
+    if (page == 12 && !s_screen[12]) {
+        s_screen[12] = ui_page12_xiaozhi_ai_create();
+        ui_battery_attach(s_screen[12]);
+    }
+    if (page < 1 || page > 12 || !s_screen[page]) return s_screen[1];
     return s_screen[page];
 }
 
@@ -65,4 +92,9 @@ void ui_init(void) {
     s_screen[8] = ui_page8_brightness_create();
     s_screen[9] = ui_page9_host_create();
     s_screen[10] = ui_page10_netinfo_create();
+    s_screen[12] = ui_page12_xiaozhi_ai_create();
+
+    /* 在每个已创建页面右上角统一附加电池电量图标（页面11 懒加载时在
+     * ui_screen_get 中附加）。不改动各页面自身逻辑与 UI。*/
+    for (int p = 1; p <= 12; p++) ui_battery_attach(s_screen[p]);
 }

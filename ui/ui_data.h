@@ -1,6 +1,8 @@
 #ifndef UI_DATA_H
 #define UI_DATA_H
 
+#include "lvgl.h"
+
 typedef enum {
     WX_SUNNY,
     WX_PARTLY,
@@ -18,13 +20,13 @@ typedef struct {
     char weather[16];
     weather_icon_t icon;
     int temperature;
-    int feels_like;
+    int outdoor_temperature;
     int humidity;
     int wifi_level;
 } weather_clock_data_t;
 void ui_clock_update(weather_clock_data_t *d);
 void ui_clock_sensor_update(int temperature, int humidity);
-void ui_clock_weather_update(const char *weather_text, weather_icon_t icon);
+void ui_clock_weather_update(const char *weather_text, weather_icon_t icon, int outdoor_temperature);
 void ui_clock_time_update(const char *date, const char *weekday, const char *time_str);
 
 typedef struct {
@@ -112,5 +114,34 @@ typedef struct {
     char dns[16];
 } netinfo_t;
 void ui_netinfo_update(netinfo_t *d);
+
+typedef enum {
+    XIAOZHI_MSG_USER,
+    XIAOZHI_MSG_ASSISTANT
+} xiaozhi_message_role_t;
+
+#define XIAOZHI_MESSAGE_MAX 4
+#define XIAOZHI_MESSAGE_TEXT_MAX 160
+#define XIAOZHI_MESSAGE_TIME_MAX 8
+
+typedef struct {
+    xiaozhi_message_role_t role;
+    char text[XIAOZHI_MESSAGE_TEXT_MAX];
+    char time[XIAOZHI_MESSAGE_TIME_MAX];
+    const lv_image_dsc_t *avatar;
+} xiaozhi_message_t;
+
+typedef struct {
+    const lv_image_dsc_t *user_avatar;
+    const lv_image_dsc_t *assistant_avatar;
+    char voice_label[24];
+    xiaozhi_message_t messages[XIAOZHI_MESSAGE_MAX];
+    int message_count;
+} xiaozhi_chat_t;
+void ui_xiaozhi_update(xiaozhi_chat_t *d);
+
+/* 电池电量（右上角图标，所有页面共用）。
+ * percent: 0-100；charging: 0=未充电, 非0=充电中。*/
+void ui_battery_update(int percent, int charging);
 
 #endif

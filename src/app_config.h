@@ -8,7 +8,7 @@ typedef struct {
     char weather_region[32];
     char claude_domain[96];
     char claude_appid[64];
-    char host_ip[16];
+    char host_ip[128];
 } app_config_t;
 
 // 读取全部字段（缺失字段为空串）
@@ -24,5 +24,11 @@ esp_err_t app_config_set_web_key(const char *key);
 // 因此回调必须轻量且线程安全（例如发一个 FreeRTOS 任务通知）；
 // 未持有 LVGL port 锁时不得直接调用 LVGL。
 void app_config_register_observer(void (*cb)(void));
+
+// 屏幕亮度偏好（独立于上面的业务字段，单独的 NVS 键，不触发观察者）。
+// 读取：未存过时 *level/*auto_brightness 保持调用方传入的默认值。
+// level 范围 5-100；auto_brightness 为 0/1。
+esp_err_t app_config_load_brightness(int *level, int *auto_brightness);
+esp_err_t app_config_save_brightness(int level, int auto_brightness);
 
 #endif
