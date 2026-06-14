@@ -18,6 +18,7 @@ idf_component_register(
         "bsp_touch.c"
         "bsp_audio.c"
         "app_aht20.c"
+        "app_opus.c"
         "app_battery.c"
         "app_brightness.c"
         "app_button.c"
