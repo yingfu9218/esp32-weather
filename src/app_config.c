@@ -8,6 +8,8 @@
 #include "esp_log.h"
 #include "nvs.h"
 #include "nvs_flash.h"
+#include "esp_random.h"
+#include <stdio.h>
 
 #define CFG_NS "app_cfg"
 #define K_WEB_KEY "web_key"
@@ -15,6 +17,8 @@
 #define K_DOMAIN "claude_dom"
 #define K_APPID "claude_app"
 #define K_HOST_IP "host_ip"
+#define K_XZ_OTA  "xz_ota"
+#define K_CLIENTID "client_id"
 #define K_BRIGHT "bright"
 #define K_AUTOBRIGHT "auto_bright"
 #define CFG_MAX_OBSERVERS 4
@@ -65,6 +69,7 @@ esp_err_t app_config_load(app_config_t *out)
     load_str(h, K_DOMAIN, out->claude_domain, sizeof(out->claude_domain));
     load_str(h, K_APPID, out->claude_appid, sizeof(out->claude_appid));
     load_str(h, K_HOST_IP, out->host_ip, sizeof(out->host_ip));
+    load_str(h, K_XZ_OTA, out->xiaozhi_ota_url, sizeof(out->xiaozhi_ota_url));
     nvs_close(h);
     return ESP_OK;
 }
@@ -87,6 +92,7 @@ esp_err_t app_config_save(const app_config_t *in)
     if (err == ESP_OK) err = nvs_set_str(h, K_DOMAIN, in->claude_domain);
     if (err == ESP_OK) err = nvs_set_str(h, K_APPID, in->claude_appid);
     if (err == ESP_OK) err = nvs_set_str(h, K_HOST_IP, in->host_ip);
+    if (err == ESP_OK) err = nvs_set_str(h, K_XZ_OTA, in->xiaozhi_ota_url);
     if (err == ESP_OK) err = nvs_commit(h);
     nvs_close(h);
     if (err == ESP_OK) {
@@ -157,5 +163,30 @@ esp_err_t app_config_save_brightness(int level, int auto_brightness)
     } else {
         ESP_LOGW(TAG, "save brightness failed: %s", esp_err_to_name(err));
     }
+    return err;
+}
+
+esp_err_t app_config_get_client_id(char *buf, size_t len)
+{
+    if (!buf || len < 37) return ESP_ERR_INVALID_ARG;
+    ESP_RETURN_ON_ERROR(ensure_nvs(), TAG, "nvs");
+    nvs_handle_t h = 0;
+    ESP_RETURN_ON_ERROR(nvs_open(CFG_NS, NVS_READWRITE, &h), TAG, "open");
+
+    size_t l = len;
+    esp_err_t err = nvs_get_str(h, K_CLIENTID, buf, &l);
+    if (err == ESP_OK) { nvs_close(h); return ESP_OK; }
+
+    uint8_t r[16];
+    esp_fill_random(r, sizeof(r));
+    r[6] = (r[6] & 0x0F) | 0x40;
+    r[8] = (r[8] & 0x3F) | 0x80;
+    snprintf(buf, len,
+        "%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x",
+        r[0],r[1],r[2],r[3],r[4],r[5],r[6],r[7],
+        r[8],r[9],r[10],r[11],r[12],r[13],r[14],r[15]);
+    err = nvs_set_str(h, K_CLIENTID, buf);
+    if (err == ESP_OK) err = nvs_commit(h);
+    nvs_close(h);
     return err;
 }

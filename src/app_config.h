@@ -9,6 +9,7 @@ typedef struct {
     char claude_domain[96];
     char claude_appid[64];
     char host_ip[128];
+    char xiaozhi_ota_url[128];
 } app_config_t;
 
 // 读取全部字段（缺失字段为空串）
@@ -24,6 +25,9 @@ esp_err_t app_config_set_web_key(const char *key);
 // 因此回调必须轻量且线程安全（例如发一个 FreeRTOS 任务通知）；
 // 未持有 LVGL port 锁时不得直接调用 LVGL。
 void app_config_register_observer(void (*cb)(void));
+
+// 读取设备 client-id（UUID）；不存在则生成并持久化。buf 至少 37 字节。
+esp_err_t app_config_get_client_id(char *buf, size_t len);
 
 // 屏幕亮度偏好（独立于上面的业务字段，单独的 NVS 键，不触发观察者）。
 // 读取：未存过时 *level/*auto_brightness 保持调用方传入的默认值。
