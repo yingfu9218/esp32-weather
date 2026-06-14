@@ -160,6 +160,11 @@ button:active {
       <input type="text" id="hostIp" placeholder="例如：http://192.168.1.100:9105" />
     </div>
 
+    <div class="form-item">
+      <label>小智 OTA 地址</label>
+      <input type="text" id="xiaozhiOtaUrl" placeholder="例如：http://192.168.1.100:8003/xiaozhi/ota/" />
+    </div>
+
     <button onclick="saveSettings()">保存</button>
   </div>
 </div>
@@ -193,6 +198,7 @@ async function loadConfig() {
     document.getElementById("claudeDomain").value = s.claudeDomain || "";
     document.getElementById("claudeAppId").value = s.claudeAppId || "";
     document.getElementById("hostIp").value = s.hostIp || "";
+    document.getElementById("xiaozhiOtaUrl").value = s.xiaozhiOtaUrl || "";
   } catch (e) {}
 }
 
@@ -201,7 +207,8 @@ async function saveSettings() {
     weatherRegion: document.getElementById("weatherRegion").value.trim(),
     claudeDomain: document.getElementById("claudeDomain").value.trim(),
     claudeAppId: document.getElementById("claudeAppId").value.trim(),
-    hostIp: document.getElementById("hostIp").value.trim()
+    hostIp: document.getElementById("hostIp").value.trim(),
+    xiaozhiOtaUrl: document.getElementById("xiaozhiOtaUrl").value.trim()
   };
   try {
     const r = await fetch("/api/config", {

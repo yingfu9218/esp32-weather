@@ -84,6 +84,7 @@ static esp_err_t config_get(httpd_req_t *req)
     cJSON_AddStringToObject(o, "claudeDomain", cfg.claude_domain);
     cJSON_AddStringToObject(o, "claudeAppId", cfg.claude_appid);
     cJSON_AddStringToObject(o, "hostIp", cfg.host_ip);
+    cJSON_AddStringToObject(o, "xiaozhiOtaUrl", cfg.xiaozhi_ota_url);
     char *txt = cJSON_PrintUnformatted(o);
     httpd_resp_set_type(req, "application/json");
     httpd_resp_sendstr(req, txt);
@@ -117,6 +118,7 @@ static esp_err_t config_post(httpd_req_t *req)
     copy_json_str(root, "claudeDomain", cfg.claude_domain, sizeof(cfg.claude_domain));
     copy_json_str(root, "claudeAppId", cfg.claude_appid, sizeof(cfg.claude_appid));
     copy_json_str(root, "hostIp", cfg.host_ip, sizeof(cfg.host_ip));
+    copy_json_str(root, "xiaozhiOtaUrl", cfg.xiaozhi_ota_url, sizeof(cfg.xiaozhi_ota_url));
     cJSON_Delete(root);
 
     esp_err_t err = app_config_save(&cfg);
