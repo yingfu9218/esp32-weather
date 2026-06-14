@@ -288,6 +288,8 @@ void ui_xiaozhi_set_press_handler(void (*press)(void *user),
     s_press_cb = press;
     s_release_cb = release;
     s_press_user = user;
+    s_msg_count = 0;
+    chat_render();
 }
 
 static void demo_timer_cb(lv_timer_t *t)

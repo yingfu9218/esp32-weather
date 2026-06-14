@@ -280,6 +280,7 @@ esp_err_t app_xiaozhi_init(void)
     xTaskCreate(mic_task, "xz_mic", 8192, NULL, 5, &s_mic_task);
     lvgl_port_lock();
     ui_xiaozhi_set_press_handler(press_cb, release_cb, NULL);
+    ui_xiaozhi_append_message(XIAOZHI_MSG_ASSISTANT, "你好，我是小智，按住说话和我聊天吧。", "");
     lvgl_port_unlock();
 
     xTaskCreate(xiaozhi_task, "xiaozhi", 6144, NULL, 4, NULL);
