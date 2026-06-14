@@ -31,6 +31,7 @@ idf_component_register(
         "app_claude.c"
         "app_host_monitor.c"
         "app_host_monitor_format.c"
+        "app_xiaozhi.c"
         "lvgl_port.c"
         ${UI_SRC}
     INCLUDE_DIRS

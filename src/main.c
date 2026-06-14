@@ -10,6 +10,9 @@
 #include "app_weather.h"
 #include "app_claude.h"
 #include "app_host_monitor.h"
+#include "bsp_audio.h"
+#include "app_opus.h"
+#include "app_xiaozhi.h"
 #include "lvgl_port.h"
 
 static const char *TAG = "app";
@@ -57,5 +60,8 @@ void app_main(void)
     if (host_monitor_ret != ESP_OK) {
         ESP_LOGE(TAG, "host monitor init failed: %s", esp_err_to_name(host_monitor_ret));
     }
+    bsp_audio_init();
+    app_opus_init();
+    app_xiaozhi_init();
     ESP_LOGI(TAG, "LVGL weather UI started");
 }
