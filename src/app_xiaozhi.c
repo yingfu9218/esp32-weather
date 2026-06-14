@@ -30,8 +30,11 @@ static volatile bool s_ws_ready;
 static TaskHandle_t s_mic_task;
 static volatile bool s_recording;
 
+static xiaozhi_state_t s_state = XIAOZHI_STATE_IDLE;
+
 static void set_ui_state(xiaozhi_state_t st)
 {
+    s_state = st;
     lvgl_port_lock();
     ui_xiaozhi_set_state(st);
     lvgl_port_unlock();
@@ -136,9 +139,11 @@ static void handle_text_json(const char *data, int len)
 
 static void handle_bin_opus(const uint8_t *data, int len)
 {
-    static int16_t pcm[2048];
+    /* 60ms 帧最大样本数：48kHz 时 = 2880，覆盖服务器各采样率，避免静默丢帧 */
+    static int16_t pcm[2880];
     int n = app_opus_decode(data, len, pcm, sizeof(pcm) / sizeof(pcm[0]));
     if (n > 0) bsp_audio_spk_write(pcm, n);
+    else if (n < 0) ESP_LOGW(TAG, "opus decode failed: %d (len=%d rate=%d)", n, len, s_spk_rate);
 }
 
 static void ws_event_cb(void *arg, esp_event_base_t base, int32_t id, void *event_data)
@@ -211,8 +216,9 @@ static void mic_task(void *arg)
             int n = bsp_audio_mic_read(pcm, OPUS_ENC_SAMPLES, 100);
             if (n < OPUS_ENC_SAMPLES) continue;
             int len = app_opus_encode(pcm, enc, sizeof(enc));
-            if (len > 0 && s_ws)
-                esp_websocket_client_send_bin(s_ws, (const char *)enc, len, portMAX_DELAY);
+            esp_websocket_client_handle_t ws = s_ws;
+            if (len > 0 && ws)
+                esp_websocket_client_send_bin(ws, (const char *)enc, len, portMAX_DELAY);
         }
         send_listen("stop");
         bsp_audio_mic_stop();
@@ -235,11 +241,14 @@ static void xiaozhi_task(void *arg)
         }
         if (!app_wifi_is_connected()) { vTaskDelay(pdMS_TO_TICKS(2000)); continue; }
 
+        /* 已连接：停止 OTA 轮询，仅保活；断线后(s_ws_ready=false)再走下方重连 */
+        if (s_ws_ready) { vTaskDelay(pdMS_TO_TICKS(3000)); continue; }
+
         if (ota_check() == ESP_OK && !s_activating) {
             ESP_LOGI(TAG, "activated, ws=%s", s_ws_url);
-            if (!s_ws_ready) ws_connect();
+            if (!s_recording) ws_connect();   /* 录音中不销毁/重建 s_ws */
             set_ui_state(XIAOZHI_STATE_IDLE);
-            vTaskDelay(pdMS_TO_TICKS(10000));   /* 保持；断线由组件自动重连 */
+            vTaskDelay(pdMS_TO_TICKS(3000));
         } else {
             vTaskDelay(pdMS_TO_TICKS(5000));  /* 等后台绑定后重试 */
         }
@@ -250,10 +259,11 @@ void app_xiaozhi_press(void)
 {
     if (!s_ws_ready) return;
     if (s_recording) return;
-    /* SPEAKING 时按下 → 打断 */
-    if (s_ws) {
+    /* 仅在播放中按下才打断（barge-in） */
+    esp_websocket_client_handle_t ws = s_ws;
+    if (s_state == XIAOZHI_STATE_SPEAKING && ws) {
         const char *abort = "{\"type\":\"abort\"}";
-        esp_websocket_client_send_text(s_ws, abort, strlen(abort), portMAX_DELAY);
+        esp_websocket_client_send_text(ws, abort, strlen(abort), portMAX_DELAY);
     }
     s_recording = true;
     set_ui_state(XIAOZHI_STATE_LISTENING);
