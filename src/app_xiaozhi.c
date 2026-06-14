@@ -27,6 +27,8 @@ static bool s_activating;
 static esp_websocket_client_handle_t s_ws;
 static int s_spk_rate = 24000;
 static volatile bool s_ws_ready;
+static TaskHandle_t s_mic_task;
+static volatile bool s_recording;
 
 static void set_ui_state(xiaozhi_state_t st)
 {
@@ -188,6 +190,36 @@ static esp_err_t ws_connect(void)
     return esp_websocket_client_start(s_ws);
 }
 
+static void send_listen(const char *state)
+{
+    if (!s_ws) return;
+    char m[96];
+    snprintf(m, sizeof(m), "{\"type\":\"listen\",\"state\":\"%s\",\"mode\":\"manual\"}", state);
+    esp_websocket_client_send_text(s_ws, m, strlen(m), portMAX_DELAY);
+}
+
+static void mic_task(void *arg)
+{
+    (void)arg;
+    int16_t pcm[OPUS_ENC_SAMPLES];
+    uint8_t enc[512];
+    while (1) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);   /* 等待 press */
+        bsp_audio_mic_start();
+        send_listen("start");
+        while (s_recording) {
+            int n = bsp_audio_mic_read(pcm, OPUS_ENC_SAMPLES, 100);
+            if (n < OPUS_ENC_SAMPLES) continue;
+            int len = app_opus_encode(pcm, enc, sizeof(enc));
+            if (len > 0 && s_ws)
+                esp_websocket_client_send_bin(s_ws, (const char *)enc, len, portMAX_DELAY);
+        }
+        send_listen("stop");
+        bsp_audio_mic_stop();
+        set_ui_state(XIAOZHI_STATE_THINKING);
+    }
+}
+
 /* OTA 任务：未配置→提示；激活中→定时重试直到绑定 */
 static void xiaozhi_task(void *arg)
 {
@@ -214,8 +246,27 @@ static void xiaozhi_task(void *arg)
     }
 }
 
-void app_xiaozhi_press(void) {}      /* Task 12 实现 */
-void app_xiaozhi_release(void) {}
+void app_xiaozhi_press(void)
+{
+    if (!s_ws_ready) return;
+    if (s_recording) return;
+    /* SPEAKING 时按下 → 打断 */
+    if (s_ws) {
+        const char *abort = "{\"type\":\"abort\"}";
+        esp_websocket_client_send_text(s_ws, abort, strlen(abort), portMAX_DELAY);
+    }
+    s_recording = true;
+    set_ui_state(XIAOZHI_STATE_LISTENING);
+    if (s_mic_task) xTaskNotifyGive(s_mic_task);
+}
+
+void app_xiaozhi_release(void)
+{
+    s_recording = false;   /* mic_task 循环退出后自动发 stop */
+}
+
+static void press_cb(void *u) { (void)u; app_xiaozhi_press(); }
+static void release_cb(void *u) { (void)u; app_xiaozhi_release(); }
 
 esp_err_t app_xiaozhi_init(void)
 {
@@ -225,6 +276,11 @@ esp_err_t app_xiaozhi_init(void)
              mac[0],mac[1],mac[2],mac[3],mac[4],mac[5]);
     app_config_get_client_id(s_client_id, sizeof(s_client_id));
     ESP_LOGI(TAG, "device-id=%s client-id=%s", s_mac, s_client_id);
+
+    xTaskCreate(mic_task, "xz_mic", 8192, NULL, 5, &s_mic_task);
+    lvgl_port_lock();
+    ui_xiaozhi_set_press_handler(press_cb, release_cb, NULL);
+    lvgl_port_unlock();
 
     xTaskCreate(xiaozhi_task, "xiaozhi", 6144, NULL, 4, NULL);
     return ESP_OK;
