@@ -20,6 +20,7 @@
 #define QW_HOST "k636x8g66e.re.qweatherapi.com"
 #define QW_KEY  "489dfbdf94604d91a79eadc646757b64"
 #define HTTP_BUF 4096
+#define WEATHER_TASK_STACK 8192
 #define REFRESH_PERIOD_MS (60 * 60 * 1000)
 
 static const char *TAG = "app_weather";
@@ -190,7 +191,7 @@ esp_err_t app_weather_init(void)
      * NVS flash access temporarily disables cache, so a PSRAM stack can trip
      * esp_task_stack_is_sane_cache_disabled().
      */
-    BaseType_t ret = xTaskCreate(weather_task, "app_weather", 16384, NULL, 3, &s_task);
+    BaseType_t ret = xTaskCreate(weather_task, "app_weather", WEATHER_TASK_STACK, NULL, 3, &s_task);
     if (ret != pdPASS) return ESP_ERR_NO_MEM;
 
     app_wifi_register_observer(on_net);

@@ -24,13 +24,25 @@ void app_main(void)
     if (brightness_ret != ESP_OK) {
         ESP_LOGE(TAG, "brightness init failed: %s", esp_err_to_name(brightness_ret));
     }
-    esp_err_t button_ret = app_button_init();
-    if (button_ret != ESP_OK) {
-        ESP_LOGE(TAG, "button init failed: %s", esp_err_to_name(button_ret));
-    }
     esp_err_t wifi_ret = app_wifi_init();
     if (wifi_ret != ESP_OK) {
         ESP_LOGE(TAG, "WiFi init failed: %s", esp_err_to_name(wifi_ret));
+    }
+    esp_err_t audio_ret = bsp_audio_init();
+    if (audio_ret != ESP_OK) {
+        ESP_LOGE(TAG, "audio init failed: %s", esp_err_to_name(audio_ret));
+    }
+    esp_err_t opus_ret = app_opus_init();
+    if (opus_ret != ESP_OK) {
+        ESP_LOGE(TAG, "opus init failed: %s", esp_err_to_name(opus_ret));
+    }
+    esp_err_t xiaozhi_ret = app_xiaozhi_init();
+    if (xiaozhi_ret != ESP_OK) {
+        ESP_LOGE(TAG, "xiaozhi init failed: %s", esp_err_to_name(xiaozhi_ret));
+    }
+    esp_err_t button_ret = app_button_init();
+    if (button_ret != ESP_OK) {
+        ESP_LOGE(TAG, "button init failed: %s", esp_err_to_name(button_ret));
     }
     esp_err_t aht20_ret = app_aht20_init();
     if (aht20_ret != ESP_OK) {
@@ -60,8 +72,5 @@ void app_main(void)
     if (host_monitor_ret != ESP_OK) {
         ESP_LOGE(TAG, "host monitor init failed: %s", esp_err_to_name(host_monitor_ret));
     }
-    bsp_audio_init();
-    app_opus_init();
-    app_xiaozhi_init();
     ESP_LOGI(TAG, "LVGL weather UI started");
 }

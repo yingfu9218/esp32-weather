@@ -174,6 +174,7 @@ static void schedule_saved_reconnect(void)
     TaskHandle_t task = s_reconnect_task;
     state_unlock();
 
+    ESP_LOGI(TAG, "schedule saved WiFi reconnect");
     if (task) xTaskNotifyGive(task);
 }
 
@@ -348,7 +349,9 @@ static esp_err_t start_connect(const char *ssid, const char *password, bool save
     copy_cstr((char *)config.sta.ssid, sizeof(config.sta.ssid), ssid);
     copy_cstr((char *)config.sta.password, sizeof(config.sta.password), password);
 
+    bool was_connected;
     state_lock();
+    was_connected = s_connected;
     copy_cstr(s_target_ssid, sizeof(s_target_ssid), ssid);
     copy_cstr(s_target_password, sizeof(s_target_password), password);
     s_connecting = true;
@@ -360,7 +363,7 @@ static esp_err_t start_connect(const char *ssid, const char *password, bool save
     state_unlock();
 
     esp_err_t err = esp_wifi_disconnect();
-    if (err == ESP_OK) {
+    if (err == ESP_OK && was_connected) {
         state_lock();
         s_manual_disconnect = true;
         state_unlock();
@@ -463,8 +466,8 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base, int32_t e
         s_manual_disconnect = false;
         ignored_manual = true;
     } else {
-        password_error = is_password_reason(disc->reason);
         user_connect = s_user_connect;
+        password_error = user_connect && is_password_reason(disc->reason);
         s_connected = false;
         s_connected_ssid[0] = '\0';
         copy_cstr(s_ip, sizeof(s_ip), "0.0.0.0");

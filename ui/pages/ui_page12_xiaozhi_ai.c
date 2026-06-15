@@ -45,13 +45,28 @@ static void (*s_press_cb)(void *user);
 static void (*s_release_cb)(void *user);
 static void *s_press_user;
 
-/* 模拟器自演示（未注册固件回调时启用） */
-static lv_timer_t *s_demo_timer;
-
 /* Task 6: 动画对象句柄 */
 #define RIPPLE_COUNT 3
 static lv_obj_t *s_ripple[RIPPLE_COUNT];
 static lv_anim_t s_mic_anim;
+
+#if !defined(ESP_PLATFORM)
+/* 模拟器自演示（未注册固件回调时启用） */
+static lv_timer_t *s_demo_timer;
+
+static xiaozhi_chat_t s_demo_chat = {
+    .user_avatar = &xiaozhi_user_avatar,
+    .assistant_avatar = &xiaozhi_robot_avatar,
+    .voice_label = "按住说话",
+    .message_count = 4,
+    .messages = {
+        {XIAOZHI_MSG_USER, "今天天气怎么样？", "10:18", NULL},
+        {XIAOZHI_MSG_ASSISTANT, "今天多云，气温 26°C，适合外出。", "10:18", NULL},
+        {XIAOZHI_MSG_USER, "帮我打开主机监控。", "10:19", NULL},
+        {XIAOZHI_MSG_ASSISTANT, "好的，正在为你切换到主机监控页面。", "10:19", NULL},
+    },
+};
+#endif
 
 static int clamp_int(int v, int min, int max) {
     if (v < min) return min;
@@ -171,6 +186,7 @@ static const char *state_label_text(xiaozhi_state_t st)
         case XIAOZHI_STATE_THINKING:  return "思考中…";
         case XIAOZHI_STATE_SPEAKING:  return "说话中…";
         case XIAOZHI_STATE_ACTIVATING:return "待激活";
+        case XIAOZHI_STATE_CONNECTING:return "连接中…";
         case XIAOZHI_STATE_UNCONFIGURED: return "未配置服务器";
         default: return "按住说话";
     }
@@ -292,6 +308,19 @@ void ui_xiaozhi_set_press_handler(void (*press)(void *user),
     chat_render();
 }
 
+static void mic_pressed_cb(lv_event_t *e)
+{
+    (void)e;
+    if (s_press_cb) { s_press_cb(s_press_user); return; }
+#if defined(ESP_PLATFORM)
+    ui_xiaozhi_set_state(XIAOZHI_STATE_CONNECTING);
+#else
+    /* 模拟器回退：进入聆听并启动 demo */
+    ui_xiaozhi_set_state(XIAOZHI_STATE_LISTENING);
+#endif
+}
+
+#if !defined(ESP_PLATFORM)
 static void demo_timer_cb(lv_timer_t *t)
 {
     /* 模拟器无固件回调时，按一次走一轮假对话，便于可视化各状态 */
@@ -306,22 +335,17 @@ static void demo_timer_cb(lv_timer_t *t)
             lv_timer_del(t); s_demo_timer = NULL; lv_free(step); break;
     }
 }
-
-static void mic_pressed_cb(lv_event_t *e)
-{
-    (void)e;
-    if (s_press_cb) { s_press_cb(s_press_user); return; }
-    /* 模拟器回退：进入聆听并启动 demo */
-    ui_xiaozhi_set_state(XIAOZHI_STATE_LISTENING);
-}
+#endif
 
 static void mic_released_cb(lv_event_t *e)
 {
     (void)e;
     if (s_release_cb) { s_release_cb(s_press_user); return; }
+#if !defined(ESP_PLATFORM)
     if (s_demo_timer) return;
     int *step = lv_malloc(sizeof(int)); *step = 0;
     s_demo_timer = lv_timer_create(demo_timer_cb, 700, step);
+#endif
 }
 
 lv_obj_t *ui_page12_xiaozhi_ai_create(void) {
@@ -361,26 +385,20 @@ lv_obj_t *ui_page12_xiaozhi_ai_create(void) {
 
     lv_obj_t *mic_zone = lv_obj_create(s);
     lv_obj_remove_style_all(mic_zone);
-    lv_obj_set_pos(mic_zone, 180, 200);
-    lv_obj_set_size(mic_zone, 120, 110);
+    lv_obj_remove_flag(mic_zone, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_pos(mic_zone, 34, 202);
+    lv_obj_set_size(mic_zone, 412, 108);
     lv_obj_add_flag(mic_zone, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_style_bg_opa(mic_zone, LV_OPA_TRANSP, 0);
     lv_obj_add_event_cb(mic_zone, mic_pressed_cb, LV_EVENT_PRESSED, NULL);
     lv_obj_add_event_cb(mic_zone, mic_released_cb, LV_EVENT_RELEASED, NULL);
     lv_obj_add_event_cb(mic_zone, mic_released_cb, LV_EVENT_PRESS_LOST, NULL);
 
-    xiaozhi_chat_t demo = {
-        .user_avatar = &xiaozhi_user_avatar,
-        .assistant_avatar = &xiaozhi_robot_avatar,
-        .voice_label = "按住说话",
-        .message_count = 4,
-        .messages = {
-            {XIAOZHI_MSG_USER, "今天天气怎么样？", "10:18", NULL},
-            {XIAOZHI_MSG_ASSISTANT, "今天多云，气温 26°C，适合外出。", "10:18", NULL},
-            {XIAOZHI_MSG_USER, "帮我打开主机监控。", "10:19", NULL},
-            {XIAOZHI_MSG_ASSISTANT, "好的，正在为你切换到主机监控页面。", "10:19", NULL},
-        },
-    };
-    ui_xiaozhi_update(&demo);
+#if defined(ESP_PLATFORM)
+    chat_render();
+    ui_xiaozhi_set_state(s_state);
+#else
+    ui_xiaozhi_update(&s_demo_chat);
+#endif
     return s;
 }

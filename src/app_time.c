@@ -5,6 +5,7 @@
 #include <time.h>
 
 #include "esp_check.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_netif_sntp.h"
 #include "freertos/FreeRTOS.h"
@@ -72,7 +73,9 @@ static void start_sntp_once(bool connected)
     BaseType_t ret;
     if (!connected || s_sntp_started) return;
     s_sntp_started = true;
-    ret = xTaskCreate(sntp_task, "app_sntp", 4096, NULL, 2, &s_sntp_task);
+    ret = xTaskCreatePinnedToCoreWithCaps(sntp_task, "app_sntp", 3072, NULL, 2,
+                                          &s_sntp_task, tskNO_AFFINITY,
+                                          MALLOC_CAP_SPIRAM);
     if (ret != pdPASS) {
         s_sntp_started = false;
         ESP_LOGW(TAG, "SNTP task create failed");
@@ -105,7 +108,9 @@ esp_err_t app_time_init(void)
 {
     app_wifi_register_observer(start_sntp_once);
     if (app_wifi_is_connected()) start_sntp_once(true);
-    BaseType_t ret = xTaskCreate(time_task, "app_time", 4096, NULL, 2, NULL);
+    BaseType_t ret = xTaskCreatePinnedToCoreWithCaps(time_task, "app_time", 3072, NULL, 2,
+                                                     NULL, tskNO_AFFINITY,
+                                                     MALLOC_CAP_SPIRAM);
     return ret == pdPASS ? ESP_OK : ESP_ERR_NO_MEM;
 }
 

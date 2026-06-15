@@ -10,12 +10,12 @@
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "lvgl_port.h"
 #include "ui.h"
 
 #define BUTTON_PIN 38
 #define BUTTON_ACTIVE_LEVEL 0
 #define MIC_BUTTON_PIN 1
-#define MIC_BUTTON_ACTIVE_LEVEL 0
 #define BUTTON_POLL_MS 20
 #define BUTTON_DEBOUNCE_MS 40
 #define BUTTON_TASK_STACK 2048
@@ -23,10 +23,27 @@
 
 static const char *TAG = "app_button";
 static bool s_initialized;
+static int s_mic_idle_level = 1;
 
 static bool button_is_pressed(void)
 {
     return gpio_get_level(BUTTON_PIN) == BUTTON_ACTIVE_LEVEL;
+}
+
+static bool mic_button_is_pressed(void)
+{
+    return gpio_get_level(MIC_BUTTON_PIN) != s_mic_idle_level;
+}
+
+static void nav_to_xiaozhi_from_button(void)
+{
+    /* 按钮任务不在 LVGL 事件回调中，可直接用同步版本。
+     * 同步 nav 会立即 lazy-create page 12 并加载，确保
+     * 后续 app_xiaozhi_press() 调 ui_xiaozhi_set_state() 时
+     * s_ripple[]/s_mic_img 已有效，动画才能正常启动。 */
+    lvgl_port_lock();
+    ui_nav_to(12);
+    lvgl_port_unlock();
 }
 
 static void button_task(void *arg)
@@ -36,20 +53,26 @@ static void button_task(void *arg)
     bool stable_pressed = button_is_pressed();
     bool last_sample = stable_pressed;
     uint32_t changed_ms = 0;
+    bool mic_stable = mic_button_is_pressed();
+    bool mic_last = mic_stable;
+    uint32_t mic_changed_ms = 0;
 
     while (1) {
         vTaskDelay(pdMS_TO_TICKS(BUTTON_POLL_MS));
 
         /* IO1 麦克风按键：按下→开始说话(并跳转第12页)，松开→结束 */
-        static bool mic_last, mic_stable;
-        static uint32_t mic_changed;
-        bool mic_sample = gpio_get_level(MIC_BUTTON_PIN) == MIC_BUTTON_ACTIVE_LEVEL;
-        if (mic_sample != mic_last) { mic_last = mic_sample; mic_changed = 0; }
-        else if (mic_changed < BUTTON_DEBOUNCE_MS) { mic_changed += BUTTON_POLL_MS; }
+        bool mic_sample = mic_button_is_pressed();
+        if (mic_sample != mic_last) { mic_last = mic_sample; mic_changed_ms = 0; }
+        else if (mic_changed_ms < BUTTON_DEBOUNCE_MS) { mic_changed_ms += BUTTON_POLL_MS; }
         else if (mic_sample != mic_stable) {
             mic_stable = mic_sample;
-            if (mic_stable) { ui_nav_to_async(12); app_xiaozhi_press(); }
-            else { app_xiaozhi_release(); }
+            ESP_LOGI(TAG, "mic button %s", mic_stable ? "pressed" : "released");
+            if (mic_stable) {
+                nav_to_xiaozhi_from_button();
+                app_xiaozhi_press();
+            } else {
+                app_xiaozhi_release();
+            }
         }
 
         bool sample = button_is_pressed();
@@ -94,12 +117,15 @@ esp_err_t app_button_init(void)
         .intr_type = GPIO_INTR_DISABLE,
     };
     ESP_RETURN_ON_ERROR(gpio_config(&mic_cfg), TAG, "mic button gpio config failed");
+    vTaskDelay(pdMS_TO_TICKS(BUTTON_DEBOUNCE_MS));
+    s_mic_idle_level = gpio_get_level(MIC_BUTTON_PIN);
 
     BaseType_t ret = xTaskCreate(button_task, "button", BUTTON_TASK_STACK, NULL,
                                  BUTTON_TASK_PRIORITY, NULL);
     ESP_RETURN_ON_FALSE(ret == pdPASS, ESP_ERR_NO_MEM, TAG, "button task create failed");
 
     s_initialized = true;
-    ESP_LOGI(TAG, "screen button ready on IO%d", BUTTON_PIN);
+    ESP_LOGI(TAG, "screen button ready on IO%d, mic button on IO%d idle_level=%d",
+             BUTTON_PIN, MIC_BUTTON_PIN, s_mic_idle_level);
     return ESP_OK;
 }

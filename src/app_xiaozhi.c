@@ -1,5 +1,6 @@
 #include "app_xiaozhi.h"
 
+#include <stdlib.h>
 #include <string.h>
 #include "app_config.h"
 #include "app_wifi.h"
@@ -7,6 +8,7 @@
 #include "app_time.h"
 #include "bsp_audio.h"
 #include "cJSON.h"
+#include "esp_heap_caps.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "esp_mac.h"
@@ -28,9 +30,24 @@ static esp_websocket_client_handle_t s_ws;
 static int s_spk_rate = 24000;
 static volatile bool s_ws_ready;
 static TaskHandle_t s_mic_task;
+static TaskHandle_t s_tts_task;
+static QueueHandle_t s_tts_q;
+typedef struct { uint8_t *data; int len; } tts_pkt_t;
 static volatile bool s_recording;
+static volatile bool s_initialized;
 
 static xiaozhi_state_t s_state = XIAOZHI_STATE_IDLE;
+
+static void log_heap(const char *label)
+{
+    ESP_LOGI(TAG, "%s heap free8=%u largest8=%u internal=%u largest_internal=%u psram=%u",
+             label,
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT),
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+}
 
 static void set_ui_state(xiaozhi_state_t st)
 {
@@ -103,18 +120,27 @@ static void ui_append(xiaozhi_message_role_t role, const char *text)
     lvgl_port_unlock();
 }
 
+static const char *json_str(const cJSON *obj, const char *key)
+{
+    const cJSON *v = cJSON_GetObjectItem(obj, key);
+    return cJSON_IsString(v) ? v->valuestring : "";
+}
+
 static void handle_text_json(const char *data, int len)
 {
     cJSON *root = cJSON_ParseWithLength(data, len);
     if (!root) return;
     const cJSON *type = cJSON_GetObjectItem(root, "type");
     if (cJSON_IsString(type)) {
+        ESP_LOGI(TAG, "rx text type=%s state=%s len=%d", type->valuestring, json_str(root, "state"), len);
         if (strcmp(type->valuestring, "hello") == 0) {
             const cJSON *ap = cJSON_GetObjectItem(root, "audio_params");
             const cJSON *sr = ap ? cJSON_GetObjectItem(ap, "sample_rate") : NULL;
             if (cJSON_IsNumber(sr)) s_spk_rate = sr->valueint;
             app_opus_decoder_reset(s_spk_rate);
             s_ws_ready = true;
+            ESP_LOGI(TAG, "websocket hello received, ready (spk_rate=%d)", s_spk_rate);
+            set_ui_state(XIAOZHI_STATE_IDLE);
         } else if (strcmp(type->valuestring, "stt") == 0) {
             const cJSON *t = cJSON_GetObjectItem(root, "text");
             if (cJSON_IsString(t)) ui_append(XIAOZHI_MSG_USER, t->valuestring);
@@ -128,7 +154,13 @@ static void handle_text_json(const char *data, int len)
                 } else if (strcmp(st->valuestring, "sentence_start") == 0 && cJSON_IsString(t)) {
                     ui_append(XIAOZHI_MSG_ASSISTANT, t->valuestring);
                 } else if (strcmp(st->valuestring, "stop") == 0) {
-                    bsp_audio_spk_stop();
+                    /* 把停止信号排入队列，确保 tts_task 播完所有帧后再关功放，避免末尾杂音 */
+                    if (s_tts_q) {
+                        tts_pkt_t stop = { .data = NULL, .len = -1 };
+                        xQueueSend(s_tts_q, &stop, pdMS_TO_TICKS(200));
+                    } else {
+                        bsp_audio_spk_stop();
+                    }
                     set_ui_state(XIAOZHI_STATE_IDLE);
                 }
             }
@@ -137,13 +169,46 @@ static void handle_text_json(const char *data, int len)
     cJSON_Delete(root);
 }
 
+/* tts_task: 从队列取 Opus 帧 → decode → I2S 写扬声器。
+ * 放 PSRAM 栈（16KB）让 opus_decode 不再挤占内部 RAM。*/
+static void tts_task(void *arg)
+{
+    (void)arg;
+    /* PCM 输出缓冲：60ms@48kHz = 2880 样本，放 PSRAM */
+    int16_t *pcm = heap_caps_malloc(2880 * sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!pcm) { ESP_LOGE(TAG, "tts pcm alloc fail"); vTaskDelete(NULL); return; }
+    uint32_t frames = 0;
+    tts_pkt_t pkt;
+    for (;;) {
+        if (xQueueReceive(s_tts_q, &pkt, portMAX_DELAY) != pdTRUE) continue;
+        if (pkt.data == NULL) {
+            /* STOP sentinel：所有音频帧已播完，现在才关功放 */
+            bsp_audio_spk_stop();
+            frames = 0;
+            continue;
+        }
+        int n = app_opus_decode(pkt.data, pkt.len, pcm, 2880);
+        heap_caps_free(pkt.data);
+        if (n <= 0) { if (n < 0) ESP_LOGW(TAG, "tts decode err %d", n); continue; }
+        frames++;
+        if (frames == 1 || (frames % 20) == 0)
+            ESP_LOGI(TAG, "tts frame=%u pcm=%d", (unsigned)frames, n);
+        bsp_audio_spk_write(pcm, n);
+    }
+}
+
+/* WS 回调只做轻量操作：把裸 Opus 帧复制到 PSRAM 后投入队列 */
 static void handle_bin_opus(const uint8_t *data, int len)
 {
-    /* 60ms 帧最大样本数：48kHz 时 = 2880，覆盖服务器各采样率，避免静默丢帧 */
-    static int16_t pcm[2880];
-    int n = app_opus_decode(data, len, pcm, sizeof(pcm) / sizeof(pcm[0]));
-    if (n > 0) bsp_audio_spk_write(pcm, n);
-    else if (n < 0) ESP_LOGW(TAG, "opus decode failed: %d (len=%d rate=%d)", n, len, s_spk_rate);
+    if (!s_tts_q || len <= 0) return;
+    uint8_t *buf = heap_caps_malloc(len, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!buf) { ESP_LOGW(TAG, "tts alloc fail len=%d", len); return; }
+    memcpy(buf, data, len);
+    tts_pkt_t pkt = { .data = buf, .len = len };
+    if (xQueueSend(s_tts_q, &pkt, 0) != pdTRUE) {
+        ESP_LOGW(TAG, "tts queue full, drop");
+        heap_caps_free(buf);
+    }
 }
 
 static void ws_event_cb(void *arg, esp_event_base_t base, int32_t id, void *event_data)
@@ -153,6 +218,7 @@ static void ws_event_cb(void *arg, esp_event_base_t base, int32_t id, void *even
     esp_websocket_event_data_t *d = event_data;
     switch (id) {
         case WEBSOCKET_EVENT_CONNECTED: {
+            ESP_LOGI(TAG, "websocket connected, send hello");
             const char *hello =
                 "{\"type\":\"hello\",\"version\":1,\"transport\":\"websocket\","
                 "\"audio_params\":{\"format\":\"opus\",\"sample_rate\":16000,"
@@ -168,7 +234,10 @@ static void ws_event_cb(void *arg, esp_event_base_t base, int32_t id, void *even
             break;
         case WEBSOCKET_EVENT_DISCONNECTED:
         case WEBSOCKET_EVENT_CLOSED:
+        case WEBSOCKET_EVENT_ERROR:
             s_ws_ready = false;
+            ESP_LOGW(TAG, "websocket disconnected");
+            if (s_ota_url[0] != '\0' && !s_activating) set_ui_state(XIAOZHI_STATE_CONNECTING);
             break;
         default: break;
     }
@@ -176,6 +245,7 @@ static void ws_event_cb(void *arg, esp_event_base_t base, int32_t id, void *even
 
 static esp_err_t ws_connect(void)
 {
+    s_ws_ready = false;
     if (s_ws) { esp_websocket_client_destroy(s_ws); s_ws = NULL; }
     char headers[256];
     snprintf(headers, sizeof(headers),
@@ -185,14 +255,29 @@ static esp_err_t ws_connect(void)
     esp_websocket_client_config_t cfg = {
         .uri = s_ws_url,
         .headers = headers,
+        .task_name = "xz_ws",
+        .task_stack = 3072,   /* WS protocol only; opus_decode moved to tts_task (PSRAM stack) */
+        .task_prio = 5,
+        .disable_auto_reconnect = true,
         .reconnect_timeout_ms = 3000,
         .network_timeout_ms = 8000,
-        .buffer_size = 4096,
+        .buffer_size = 1024,
     };
+    ESP_LOGI(TAG, "websocket start uri=%s token_len=%u", s_ws_url, (unsigned)strlen(s_ws_token));
+    log_heap("before websocket init");
     s_ws = esp_websocket_client_init(&cfg);
-    if (!s_ws) return ESP_FAIL;
+    if (!s_ws) {
+        log_heap("websocket init failed");
+        return ESP_FAIL;
+    }
     esp_websocket_register_events(s_ws, WEBSOCKET_EVENT_ANY, ws_event_cb, NULL);
-    return esp_websocket_client_start(s_ws);
+    esp_err_t err = esp_websocket_client_start(s_ws);
+    if (err != ESP_OK) {
+        log_heap("websocket start failed");
+        esp_websocket_client_destroy(s_ws);
+        s_ws = NULL;
+    }
+    return err;
 }
 
 static void send_listen(const char *state)
@@ -200,7 +285,19 @@ static void send_listen(const char *state)
     if (!s_ws) return;
     char m[96];
     snprintf(m, sizeof(m), "{\"type\":\"listen\",\"state\":\"%s\",\"mode\":\"manual\"}", state);
-    esp_websocket_client_send_text(s_ws, m, strlen(m), portMAX_DELAY);
+    int sent = esp_websocket_client_send_text(s_ws, m, strlen(m), portMAX_DELAY);
+    if (sent < 0) ESP_LOGW(TAG, "send listen %s failed", state);
+    else ESP_LOGI(TAG, "tx listen %s bytes=%d", state, sent);
+}
+
+static int pcm_peak(const int16_t *pcm, int samples)
+{
+    int peak = 0;
+    for (int i = 0; i < samples; i++) {
+        int v = abs((int)pcm[i]);
+        if (v > peak) peak = v;
+    }
+    return peak;
 }
 
 static void mic_task(void *arg)
@@ -210,18 +307,62 @@ static void mic_task(void *arg)
     uint8_t enc[512];
     while (1) {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);   /* 等待 press */
-        bsp_audio_mic_start();
+        esp_err_t mic_err = bsp_audio_mic_start();
+        if (mic_err != ESP_OK) {
+            ESP_LOGE(TAG, "mic start failed: %s", esp_err_to_name(mic_err));
+            s_recording = false;
+            set_ui_state(XIAOZHI_STATE_IDLE);
+            continue;
+        }
         send_listen("start");
+        uint32_t frames = 0;
+        uint32_t bytes = 0;
+        uint32_t short_reads = 0;
+        uint32_t enc_fails = 0;
+        uint32_t send_fails = 0;
+        int peak = 0;
+        TickType_t started = xTaskGetTickCount();
+        TickType_t last_log = started;
         while (s_recording) {
             int n = bsp_audio_mic_read(pcm, OPUS_ENC_SAMPLES, 100);
-            if (n < OPUS_ENC_SAMPLES) continue;
+            if (n < OPUS_ENC_SAMPLES) {
+                short_reads++;
+                continue;
+            }
+            int frame_peak = pcm_peak(pcm, OPUS_ENC_SAMPLES);
+            if (frame_peak > peak) peak = frame_peak;
             int len = app_opus_encode(pcm, enc, sizeof(enc));
             esp_websocket_client_handle_t ws = s_ws;
-            if (len > 0 && ws)
-                esp_websocket_client_send_bin(ws, (const char *)enc, len, portMAX_DELAY);
+            if (len > 0 && ws) {
+                int sent = esp_websocket_client_send_bin(ws, (const char *)enc, len, portMAX_DELAY);
+                if (sent >= 0) {
+                    frames++;
+                    bytes += sent;
+                } else {
+                    send_fails++;
+                }
+            } else {
+                enc_fails++;
+            }
+            TickType_t now = xTaskGetTickCount();
+            if (now - last_log >= pdMS_TO_TICKS(1000)) {
+                ESP_LOGI(TAG, "mic streaming frames=%u bytes=%u peak=%d short=%u enc_fail=%u send_fail=%u",
+                         (unsigned)frames, (unsigned)bytes, peak, (unsigned)short_reads,
+                         (unsigned)enc_fails, (unsigned)send_fails);
+                last_log = now;
+            }
         }
         send_listen("stop");
         bsp_audio_mic_stop();
+        uint32_t dur_ms = (uint32_t)((xTaskGetTickCount() - started) * portTICK_PERIOD_MS);
+        ESP_LOGI(TAG, "mic stop dur=%ums frames=%u bytes=%u peak=%d short=%u enc_fail=%u send_fail=%u",
+                 (unsigned)dur_ms, (unsigned)frames, (unsigned)bytes, peak, (unsigned)short_reads,
+                 (unsigned)enc_fails, (unsigned)send_fails);
+        if (frames == 0) {
+            ESP_LOGW(TAG, "no opus frames sent during recording");
+        } else if (peak < 200) {
+            ESP_LOGW(TAG, "mic peak is very low; check I2S slot/gain or microphone wiring");
+        }
         set_ui_state(XIAOZHI_STATE_THINKING);
     }
 }
@@ -239,16 +380,20 @@ static void xiaozhi_task(void *arg)
             vTaskDelay(pdMS_TO_TICKS(5000));
             continue;
         }
-        if (!app_wifi_is_connected()) { vTaskDelay(pdMS_TO_TICKS(2000)); continue; }
+        if (!app_wifi_is_connected()) {
+            set_ui_state(XIAOZHI_STATE_CONNECTING);
+            vTaskDelay(pdMS_TO_TICKS(2000));
+            continue;
+        }
 
         /* 已连接：停止 OTA 轮询，仅保活；断线后(s_ws_ready=false)再走下方重连 */
         if (s_ws_ready) { vTaskDelay(pdMS_TO_TICKS(3000)); continue; }
+        set_ui_state(XIAOZHI_STATE_CONNECTING);
 
         if (ota_check() == ESP_OK && !s_activating) {
             ESP_LOGI(TAG, "activated, ws=%s", s_ws_url);
             if (!s_recording) ws_connect();   /* 录音中不销毁/重建 s_ws */
-            set_ui_state(XIAOZHI_STATE_IDLE);
-            vTaskDelay(pdMS_TO_TICKS(3000));
+            vTaskDelay(pdMS_TO_TICKS(15000));
         } else {
             vTaskDelay(pdMS_TO_TICKS(5000));  /* 等后台绑定后重试 */
         }
@@ -257,8 +402,26 @@ static void xiaozhi_task(void *arg)
 
 void app_xiaozhi_press(void)
 {
-    if (!s_ws_ready) return;
-    if (s_recording) return;
+    ESP_LOGI(TAG, "press ready=%d recording=%d state=%d ota=%d activating=%d ws=%p",
+             s_ws_ready ? 1 : 0, s_recording ? 1 : 0, (int)s_state,
+             s_ota_url[0] ? 1 : 0, s_activating ? 1 : 0, s_ws);
+    if (!s_initialized) {
+        ESP_LOGW(TAG, "press ignored: app not initialized");
+        return;
+    }
+    if (!s_ws_ready) {
+        if (s_ota_url[0] == '\0') {
+            set_ui_state(XIAOZHI_STATE_UNCONFIGURED);
+        } else if (!s_activating) {
+            set_ui_state(XIAOZHI_STATE_CONNECTING);
+        }
+        ESP_LOGW(TAG, "press ignored: websocket not ready");
+        return;
+    }
+    if (s_recording) {
+        ESP_LOGI(TAG, "press ignored: already recording");
+        return;
+    }
     /* 仅在播放中按下才打断（barge-in） */
     esp_websocket_client_handle_t ws = s_ws;
     if (s_state == XIAOZHI_STATE_SPEAKING && ws) {
@@ -272,6 +435,7 @@ void app_xiaozhi_press(void)
 
 void app_xiaozhi_release(void)
 {
+    ESP_LOGI(TAG, "release recording=%d ready=%d", s_recording ? 1 : 0, s_ws_ready ? 1 : 0);
     s_recording = false;   /* mic_task 循环退出后自动发 stop */
 }
 
@@ -280,6 +444,8 @@ static void release_cb(void *u) { (void)u; app_xiaozhi_release(); }
 
 esp_err_t app_xiaozhi_init(void)
 {
+    if (s_initialized) return ESP_OK;
+
     uint8_t mac[6];
     esp_read_mac(mac, ESP_MAC_WIFI_STA);
     snprintf(s_mac, sizeof(s_mac), "%02x:%02x:%02x:%02x:%02x:%02x",
@@ -287,12 +453,47 @@ esp_err_t app_xiaozhi_init(void)
     app_config_get_client_id(s_client_id, sizeof(s_client_id));
     ESP_LOGI(TAG, "device-id=%s client-id=%s", s_mac, s_client_id);
 
-    xTaskCreate(mic_task, "xz_mic", 8192, NULL, 5, &s_mic_task);
     lvgl_port_lock();
     ui_xiaozhi_set_press_handler(press_cb, release_cb, NULL);
     ui_xiaozhi_append_message(XIAOZHI_MSG_ASSISTANT, "你好，我是小智，按住说话和我聊天吧。", "");
+    ui_xiaozhi_set_state(XIAOZHI_STATE_CONNECTING);
     lvgl_port_unlock();
+    ESP_LOGI(TAG, "press handler registered");
 
-    xTaskCreate(xiaozhi_task, "xiaozhi", 6144, NULL, 4, NULL);
+    /*
+     * The mic task keeps sizeable PCM/Opus frame buffers on its stack. Put that
+     * stack in PSRAM so websocket and Wi-Fi can still create internal tasks.
+     */
+    /* 录音任务：opus_encode 占栈大，放 PSRAM（32KB） */
+    BaseType_t mic_ret = xTaskCreatePinnedToCoreWithCaps(mic_task, "xz_mic", 32768, NULL, 5,
+                                                         &s_mic_task, tskNO_AFFINITY,
+                                                         MALLOC_CAP_SPIRAM);
+    if (mic_ret != pdPASS) {
+        ESP_LOGE(TAG, "mic task create failed");
+        set_ui_state(XIAOZHI_STATE_UNCONFIGURED);
+        return ESP_ERR_NO_MEM;
+    }
+
+    /* TTS 播放任务：opus_decode 占栈大，同样放 PSRAM（16KB） */
+    s_tts_q = xQueueCreate(16, sizeof(tts_pkt_t));
+    if (!s_tts_q) {
+        ESP_LOGE(TAG, "tts queue create failed");
+        return ESP_ERR_NO_MEM;
+    }
+    BaseType_t tts_ret = xTaskCreatePinnedToCoreWithCaps(tts_task, "xz_tts", 16384, NULL, 5,
+                                                          &s_tts_task, tskNO_AFFINITY,
+                                                          MALLOC_CAP_SPIRAM);
+    if (tts_ret != pdPASS) {
+        ESP_LOGE(TAG, "tts task create failed");
+        return ESP_ERR_NO_MEM;
+    }
+
+    BaseType_t task_ret = xTaskCreate(xiaozhi_task, "xiaozhi", 6144, NULL, 4, NULL);
+    if (task_ret != pdPASS) {
+        ESP_LOGE(TAG, "xiaozhi task create failed");
+        set_ui_state(XIAOZHI_STATE_UNCONFIGURED);
+        return ESP_ERR_NO_MEM;
+    }
+    s_initialized = true;
     return ESP_OK;
 }
