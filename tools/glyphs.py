@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Print LVGL font subsets: line 1 ASCII-ish, line 2 CJK."""
+"""Print LVGL font subsets: line 1 ASCII-ish, line 2 CJK subset, line 3 full GB2312 CJK."""
 import json
 import os
 
@@ -43,5 +43,19 @@ ascii_subset = "".join(
     )
 )
 
+# Full GB2312 hanzi set (6763 chars) for fonts that render dynamic Chinese
+# text such as the Xiaozhi AI chat replies. Enumerated via the gb2312 codec
+# and unioned with the curated subset so nothing already in use is dropped.
+gb2312 = set(cjk_used) | set(common)
+for cp in range(0x4E00, 0xA000):
+    ch = chr(cp)
+    try:
+        ch.encode("gb2312")
+    except UnicodeEncodeError:
+        continue
+    gb2312.add(ch)
+cjk_full = "".join(sorted(gb2312))
+
 print(ascii_subset)
 print(cjk)
+print(cjk_full)

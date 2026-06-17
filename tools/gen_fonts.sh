@@ -36,6 +36,14 @@ done
 GLYPHS_OUT="$(python3 "$ROOT/tools/glyphs.py")"
 ASCII="$(printf '%s\n' "$GLYPHS_OUT" | sed -n '1p')"
 CJK="$(printf '%s\n' "$GLYPHS_OUT" | sed -n '2p')"
+CJK_FULL="$(printf '%s\n' "$GLYPHS_OUT" | sed -n '3p')"
+
+# Fonts that must render arbitrary dynamic Chinese get the full GB2312 set;
+# every other font keeps the curated subset to stay small. Match against the
+# "size_weight" font name.
+#   font_ui_11_500 - Xiaozhi chat bubbles (both roles, dynamic speech-to-text)
+#   font_ui_14_500 - WiFi SSID names (list + connected + password page title)
+FULL_CJK_FONTS="font_ui_11_500 font_ui_14_500"
 
 PAIRS="11:500:500 12:500:500 12:600:500 13:500:500 13:700:700 14:500:500 14:600:500 14:700:700 15:500:500 16:500:500 16:600:500 16:700:700 17:700:700 18:600:500 18:700:700 18:800:900 20:600:500 20:700:700 20:800:900 26:600:500 26:700:700 36:800:900 52:800:900"
 
@@ -49,9 +57,13 @@ HDR="$ROOT/ui/ui_fonts.h"
 for pair in $PAIRS; do
   IFS=: read -r size weight noto_weight <<< "$pair"
   name="font_ui_${size}_${weight}"
+  cjk_symbols="$CJK"
+  case " $FULL_CJK_FONTS " in
+    *" $name "*) cjk_symbols="$CJK_FULL" ;;
+  esac
   lv_font_conv --size "$size" --bpp 4 --format lvgl --no-compress \
     --font "$FDIR/Inter-$weight.ttf" --symbols "$ASCII" \
-    --font "$FDIR/Noto-$noto_weight.ttf" --symbols "$CJK" \
+    --font "$FDIR/Noto-$noto_weight.ttf" --symbols "$cjk_symbols" \
     --lv-font-name "$name" -o "$OUT/$name.c"
   echo "LV_FONT_DECLARE($name);" >> "$HDR"
 done

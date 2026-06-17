@@ -112,7 +112,9 @@ static int text_width(const char *text, const lv_font_t *font) {
 
 static int add_message(lv_obj_t *parent, const xiaozhi_message_t *msg, int y) {
     bool is_user = msg->role == XIAOZHI_MSG_USER;
-    const lv_font_t *font = is_user ? &font_ui_12_600 : &font_ui_11_500;
+    /* Both bubbles share one full-GB2312 font; size/weight no longer
+       distinguishes roles (color, position and avatar do that). */
+    const lv_font_t *font = &font_ui_11_500;
     const char *text = msg->text[0] ? msg->text : " ";
     const char *time = msg->time[0] ? msg->time : "--:--";
     int max_w = is_user ? USER_BUBBLE_MAX_W : ASSISTANT_BUBBLE_MAX_W;
