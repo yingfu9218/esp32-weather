@@ -7,8 +7,11 @@
 #include <string.h>
 
 #include "cJSON.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/idf_additions.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "lvgl.h"
 #include "lvgl_port.h"
@@ -27,6 +30,8 @@ static const char *TAG = "app_host_monitor";
 static TaskHandle_t s_task;
 static volatile bool s_active;
 static volatile bool s_refresh_once;
+static SemaphoreHandle_t s_cfg_lock;
+static app_config_t s_cfg;
 static host_monitor_t s_latest;
 
 static void host_async_cb(void *arg)
@@ -83,6 +88,27 @@ static bool parse_metrics(const char *json, host_monitor_t *out)
     return true;
 }
 
+static void config_snapshot_refresh(void)
+{
+    app_config_t cfg;
+    if (app_config_load(&cfg) != ESP_OK) {
+        ESP_LOGW(TAG, "load host monitor config failed");
+        memset(&cfg, 0, sizeof(cfg));
+    }
+
+    if (s_cfg_lock) xSemaphoreTake(s_cfg_lock, portMAX_DELAY);
+    s_cfg = cfg;
+    if (s_cfg_lock) xSemaphoreGive(s_cfg_lock);
+}
+
+static void config_snapshot_copy(app_config_t *out)
+{
+    if (!out) return;
+    if (s_cfg_lock) xSemaphoreTake(s_cfg_lock, portMAX_DELAY);
+    *out = s_cfg;
+    if (s_cfg_lock) xSemaphoreGive(s_cfg_lock);
+}
+
 static bool do_refresh(void)
 {
     if (!app_wifi_is_connected()) {
@@ -91,7 +117,7 @@ static bool do_refresh(void)
     }
 
     app_config_t cfg;
-    if (app_config_load(&cfg) != ESP_OK) return false;
+    config_snapshot_copy(&cfg);
     ESP_LOGI(TAG, "configured host monitor base url='%s'", cfg.host_ip);
     if (cfg.host_ip[0] == '\0') {
         ESP_LOGW(TAG, "host monitor base url empty, skip");
@@ -157,6 +183,7 @@ static void on_active(bool active)
 
 static void on_config_changed(void)
 {
+    config_snapshot_refresh();
     app_host_monitor_notify();
 }
 
@@ -173,8 +200,14 @@ void app_host_monitor_notify(void)
 
 esp_err_t app_host_monitor_init(void)
 {
-    BaseType_t ret = xTaskCreate(host_monitor_task, "app_host_monitor",
-                                 HOST_MONITOR_STACK, NULL, 3, &s_task);
+    s_cfg_lock = xSemaphoreCreateMutex();
+    if (!s_cfg_lock) return ESP_ERR_NO_MEM;
+    config_snapshot_refresh();
+
+    BaseType_t ret = xTaskCreatePinnedToCoreWithCaps(host_monitor_task, "app_host_monitor",
+                                                     HOST_MONITOR_STACK, NULL, 3,
+                                                     &s_task, tskNO_AFFINITY,
+                                                     MALLOC_CAP_SPIRAM);
     if (ret != pdPASS) {
         ESP_LOGE(TAG, "host monitor task create failed");
         return ESP_ERR_NO_MEM;

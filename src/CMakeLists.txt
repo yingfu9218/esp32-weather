@@ -32,6 +32,7 @@ idf_component_register(
         "app_host_monitor.c"
         "app_host_monitor_format.c"
         "app_xiaozhi.c"
+        "app_xiaozhi_wake.c"
         "lvgl_port.c"
         ${UI_SRC}
     INCLUDE_DIRS
@@ -58,5 +59,6 @@ idf_component_register(
         nvs_flash
         esp_websocket_client
         esp-opus
+        esp-sr
         lvgl
 )

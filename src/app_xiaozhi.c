@@ -14,8 +14,10 @@
 #include "esp_mac.h"
 #include "esp_websocket_client.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "lvgl_port.h"
+#include "ui.h"
 #include "ui_data.h"
 
 static const char *TAG = "app_xiaozhi";
@@ -31,9 +33,14 @@ static int s_spk_rate = 24000;
 static volatile bool s_ws_ready;
 static TaskHandle_t s_mic_task;
 static TaskHandle_t s_tts_task;
+static TaskHandle_t s_xiaozhi_task;
+static SemaphoreHandle_t s_cfg_lock;
+static app_config_t s_cfg;
 static QueueHandle_t s_tts_q;
 typedef struct { uint8_t *data; int len; } tts_pkt_t;
 static volatile bool s_recording;
+static volatile bool s_auto_release;
+static volatile bool s_tts_playing;
 static volatile bool s_initialized;
 
 static xiaozhi_state_t s_state = XIAOZHI_STATE_IDLE;
@@ -62,6 +69,32 @@ static void show_activation(const char *code)
     lvgl_port_lock();
     ui_xiaozhi_show_activation(code);
     lvgl_port_unlock();
+}
+
+static void config_snapshot_refresh(void)
+{
+    app_config_t cfg;
+    if (app_config_load(&cfg) != ESP_OK) {
+        ESP_LOGW(TAG, "load xiaozhi config failed");
+        memset(&cfg, 0, sizeof(cfg));
+    }
+
+    if (s_cfg_lock) xSemaphoreTake(s_cfg_lock, portMAX_DELAY);
+    s_cfg = cfg;
+    if (s_cfg_lock) xSemaphoreGive(s_cfg_lock);
+}
+
+static void config_snapshot_copy(app_config_t *out)
+{
+    if (!out) return;
+    if (s_cfg_lock) xSemaphoreTake(s_cfg_lock, portMAX_DELAY);
+    *out = s_cfg;
+    if (s_cfg_lock) xSemaphoreGive(s_cfg_lock);
+}
+
+static void on_config_changed(void)
+{
+    config_snapshot_refresh();
 }
 
 /* POST {ota_url}，解析 websocket.url/token 与 activation.code。
@@ -149,6 +182,7 @@ static void handle_text_json(const char *data, int len)
             const cJSON *t = cJSON_GetObjectItem(root, "text");
             if (cJSON_IsString(st)) {
                 if (strcmp(st->valuestring, "start") == 0) {
+                    s_tts_playing = true;
                     bsp_audio_spk_start(s_spk_rate);
                     set_ui_state(XIAOZHI_STATE_SPEAKING);
                 } else if (strcmp(st->valuestring, "sentence_start") == 0 && cJSON_IsString(t)) {
@@ -160,6 +194,7 @@ static void handle_text_json(const char *data, int len)
                         xQueueSend(s_tts_q, &stop, pdMS_TO_TICKS(200));
                     } else {
                         bsp_audio_spk_stop();
+                        s_tts_playing = false;
                     }
                     set_ui_state(XIAOZHI_STATE_IDLE);
                 }
@@ -184,6 +219,7 @@ static void tts_task(void *arg)
         if (pkt.data == NULL) {
             /* STOP sentinel：所有音频帧已播完，现在才关功放 */
             bsp_audio_spk_stop();
+            s_tts_playing = false;
             frames = 0;
             continue;
         }
@@ -300,6 +336,12 @@ static int pcm_peak(const int16_t *pcm, int samples)
     return peak;
 }
 
+#define AUTO_RELEASE_VOICE_PEAK       450
+#define AUTO_RELEASE_MIN_FRAMES       15   /* 60ms frames, about 0.9s */
+#define AUTO_RELEASE_SILENCE_FRAMES   18   /* about 1.1s */
+#define AUTO_RELEASE_NO_SPEECH_FRAMES 42   /* about 2.5s */
+#define AUTO_RELEASE_MAX_FRAMES       200  /* about 12s */
+
 static void mic_task(void *arg)
 {
     (void)arg;
@@ -321,6 +363,9 @@ static void mic_task(void *arg)
         uint32_t enc_fails = 0;
         uint32_t send_fails = 0;
         int peak = 0;
+        uint32_t silence_frames = 0;
+        uint32_t voice_frames = 0;
+        bool auto_release = s_auto_release;
         TickType_t started = xTaskGetTickCount();
         TickType_t last_log = started;
         while (s_recording) {
@@ -331,6 +376,14 @@ static void mic_task(void *arg)
             }
             int frame_peak = pcm_peak(pcm, OPUS_ENC_SAMPLES);
             if (frame_peak > peak) peak = frame_peak;
+            if (auto_release) {
+                if (frame_peak >= AUTO_RELEASE_VOICE_PEAK) {
+                    voice_frames++;
+                    silence_frames = 0;
+                } else if (frames >= AUTO_RELEASE_MIN_FRAMES) {
+                    silence_frames++;
+                }
+            }
             int len = app_opus_encode(pcm, enc, sizeof(enc));
             esp_websocket_client_handle_t ws = s_ws;
             if (len > 0 && ws) {
@@ -351,9 +404,19 @@ static void mic_task(void *arg)
                          (unsigned)enc_fails, (unsigned)send_fails);
                 last_log = now;
             }
+            if (auto_release &&
+                ((voice_frames > 0 && silence_frames >= AUTO_RELEASE_SILENCE_FRAMES) ||
+                 (voice_frames == 0 && frames >= AUTO_RELEASE_NO_SPEECH_FRAMES) ||
+                 frames >= AUTO_RELEASE_MAX_FRAMES)) {
+                ESP_LOGI(TAG, "auto release frames=%u voice=%u silence=%u peak=%d",
+                         (unsigned)frames, (unsigned)voice_frames,
+                         (unsigned)silence_frames, peak);
+                s_recording = false;
+            }
         }
         send_listen("stop");
         bsp_audio_mic_stop();
+        s_auto_release = false;
         uint32_t dur_ms = (uint32_t)((xTaskGetTickCount() - started) * portTICK_PERIOD_MS);
         ESP_LOGI(TAG, "mic stop dur=%ums frames=%u bytes=%u peak=%d short=%u enc_fail=%u send_fail=%u",
                  (unsigned)dur_ms, (unsigned)frames, (unsigned)bytes, peak, (unsigned)short_reads,
@@ -373,7 +436,7 @@ static void xiaozhi_task(void *arg)
     (void)arg;
     while (1) {
         app_config_t cfg;
-        app_config_load(&cfg);
+        config_snapshot_copy(&cfg);
         lv_strlcpy(s_ota_url, cfg.xiaozhi_ota_url, sizeof(s_ota_url));
         if (s_ota_url[0] == '\0') {
             set_ui_state(XIAOZHI_STATE_UNCONFIGURED);
@@ -400,7 +463,7 @@ static void xiaozhi_task(void *arg)
     }
 }
 
-void app_xiaozhi_press(void)
+static void start_recording(bool auto_release)
 {
     ESP_LOGI(TAG, "press ready=%d recording=%d state=%d ota=%d activating=%d ws=%p",
              s_ws_ready ? 1 : 0, s_recording ? 1 : 0, (int)s_state,
@@ -429,14 +492,46 @@ void app_xiaozhi_press(void)
         esp_websocket_client_send_text(ws, abort, strlen(abort), portMAX_DELAY);
     }
     s_recording = true;
+    s_auto_release = auto_release;
     set_ui_state(XIAOZHI_STATE_LISTENING);
     if (s_mic_task) xTaskNotifyGive(s_mic_task);
+}
+
+void app_xiaozhi_press(void)
+{
+    start_recording(false);
 }
 
 void app_xiaozhi_release(void)
 {
     ESP_LOGI(TAG, "release recording=%d ready=%d", s_recording ? 1 : 0, s_ws_ready ? 1 : 0);
     s_recording = false;   /* mic_task 循环退出后自动发 stop */
+    s_auto_release = false;
+}
+
+bool app_xiaozhi_wake_is_allowed(void)
+{
+    return s_initialized && s_ws_ready && !s_activating && !s_recording &&
+           !s_tts_playing && s_state == XIAOZHI_STATE_IDLE;
+}
+
+void app_xiaozhi_wake_status_snapshot(bool *initialized, bool *ws_ready,
+                                      bool *activating, bool *recording,
+                                      bool *tts_playing, xiaozhi_state_t *state)
+{
+    if (initialized) *initialized = s_initialized;
+    if (ws_ready) *ws_ready = s_ws_ready;
+    if (activating) *activating = s_activating;
+    if (recording) *recording = s_recording;
+    if (tts_playing) *tts_playing = s_tts_playing;
+    if (state) *state = s_state;
+}
+
+void app_xiaozhi_wake_trigger(void)
+{
+    ESP_LOGI(TAG, "wake trigger");
+    ui_nav_to_async(12);
+    start_recording(true);
 }
 
 static void press_cb(void *u) { (void)u; app_xiaozhi_press(); }
@@ -453,9 +548,13 @@ esp_err_t app_xiaozhi_init(void)
     app_config_get_client_id(s_client_id, sizeof(s_client_id));
     ESP_LOGI(TAG, "device-id=%s client-id=%s", s_mac, s_client_id);
 
+    s_cfg_lock = xSemaphoreCreateMutex();
+    if (!s_cfg_lock) return ESP_ERR_NO_MEM;
+    config_snapshot_refresh();
+
     lvgl_port_lock();
     ui_xiaozhi_set_press_handler(press_cb, release_cb, NULL);
-    ui_xiaozhi_append_message(XIAOZHI_MSG_ASSISTANT, "你好，我是小智，按住说话和我聊天吧。", "");
+    ui_xiaozhi_append_message(XIAOZHI_MSG_ASSISTANT, "你好，我是小智，说“你好小智”就能唤醒我。", "");
     ui_xiaozhi_set_state(XIAOZHI_STATE_CONNECTING);
     lvgl_port_unlock();
     ESP_LOGI(TAG, "press handler registered");
@@ -488,12 +587,19 @@ esp_err_t app_xiaozhi_init(void)
         return ESP_ERR_NO_MEM;
     }
 
-    BaseType_t task_ret = xTaskCreate(xiaozhi_task, "xiaozhi", 6144, NULL, 4, NULL);
+    /*
+     * Keep NVS access out of this task and run it from PSRAM, leaving internal
+     * RAM for Wi-Fi, websocket, and WakeNet task stacks.
+     */
+    BaseType_t task_ret = xTaskCreatePinnedToCoreWithCaps(xiaozhi_task, "xiaozhi", 6144, NULL, 4,
+                                                          &s_xiaozhi_task, tskNO_AFFINITY,
+                                                          MALLOC_CAP_SPIRAM);
     if (task_ret != pdPASS) {
         ESP_LOGE(TAG, "xiaozhi task create failed");
         set_ui_state(XIAOZHI_STATE_UNCONFIGURED);
         return ESP_ERR_NO_MEM;
     }
+    app_config_register_observer(on_config_changed);
     s_initialized = true;
     return ESP_OK;
 }

@@ -13,6 +13,7 @@
 #include "bsp_audio.h"
 #include "app_opus.h"
 #include "app_xiaozhi.h"
+#include "app_xiaozhi_wake.h"
 #include "lvgl_port.h"
 
 static const char *TAG = "app";
@@ -71,6 +72,10 @@ void app_main(void)
     esp_err_t host_monitor_ret = app_host_monitor_init();
     if (host_monitor_ret != ESP_OK) {
         ESP_LOGE(TAG, "host monitor init failed: %s", esp_err_to_name(host_monitor_ret));
+    }
+    esp_err_t wake_ret = app_xiaozhi_wake_init();
+    if (wake_ret != ESP_OK) {
+        ESP_LOGE(TAG, "xiaozhi wake init failed: %s", esp_err_to_name(wake_ret));
     }
     ESP_LOGI(TAG, "LVGL weather UI started");
 }
