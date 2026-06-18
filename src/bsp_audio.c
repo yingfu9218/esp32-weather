@@ -18,11 +18,13 @@
 #define SPK_DOUT GPIO_NUM_3
 #define SPK_CTRL GPIO_NUM_17
 #define MIC_READ_BATCH_SAMPLES 128
+#define SPK_VOLUME_CHUNK_SAMPLES 256
 
 static const char *TAG = "bsp_audio";
 static i2s_chan_handle_t s_rx, s_tx;
 static bool s_mic_on, s_spk_on;
 static int s_spk_rate;
+static int s_spk_volume = 100;
 static int32_t *s_mic_raw;
 static uint32_t s_mic_read_warns;
 
@@ -51,10 +53,14 @@ esp_err_t bsp_audio_init(void)
                                  MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     if (!s_mic_raw) return ESP_ERR_NO_MEM;
 
-    /* 功放 I2S1 TX：16bit 单声道，采样率运行时按需重配 */
+    /* 功放 I2S1 TX：16bit 单声道，采样率运行时按需重配。
+     * auto_clear=true：欠载(队列空/网络抖动)时 DMA 自动补零而非重放上一段残留缓冲，
+     *   消除播放中途的"嗡嗡/拉链"杂音。
+     * 加大 DMA 环(4×240≈40ms@24k)提升抖动容忍度，减少欠载次数。 */
     i2s_chan_config_t txc = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_1, I2S_ROLE_MASTER);
-    txc.dma_desc_num = 3;
-    txc.dma_frame_num = 128;
+    txc.dma_desc_num = 4;
+    txc.dma_frame_num = 240;
+    txc.auto_clear = true;
     ESP_RETURN_ON_ERROR(i2s_new_channel(&txc, &s_tx, NULL), TAG, "tx chan");
     i2s_std_config_t txs = {
         .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(24000),
@@ -119,18 +125,38 @@ int bsp_audio_mic_read(int16_t *dst, int max_samples, int timeout_ms)
     return got;
 }
 
+/* 用静音填满 TX DMA 环。在 i2s_channel_enable() 之前调用，确保功放使能瞬间
+ * 放大器面对的是零电平而非 DMA 残留数据，消除开机爆音。 */
+static void spk_preload_silence(void)
+{
+    static const int16_t zeros[256] = {0};
+    size_t loaded;
+    do {
+        loaded = 0;
+        i2s_channel_preload_data(s_tx, zeros, sizeof(zeros), &loaded);
+    } while (loaded == sizeof(zeros));   /* 装满为止（DMA 满时本次装入 < 请求） */
+}
+
 esp_err_t bsp_audio_spk_start(int sample_rate)
 {
     if (sample_rate <= 0) sample_rate = 24000;
     if (s_spk_on && sample_rate == s_spk_rate) return ESP_OK;
-    if (s_spk_on) i2s_channel_disable(s_tx);
+    if (s_spk_on) {                       /* 换采样率：先静音功放再重配，避免重配瞬间爆音 */
+        gpio_set_level(SPK_CTRL, 0);
+        i2s_channel_disable(s_tx);
+        s_spk_on = false;
+    }
     if (sample_rate != s_spk_rate) {
         i2s_std_clk_config_t clk = I2S_STD_CLK_DEFAULT_CONFIG(sample_rate);
         ESP_RETURN_ON_ERROR(i2s_channel_reconfig_std_clock(s_tx, &clk), TAG, "tx reclk");
         s_spk_rate = sample_rate;
     }
+    /* 上电时序：预填静音 → 开 I2S(BCLK/WS+零数据稳定) → 再使能功放，杜绝开机爆音 */
+    spk_preload_silence();
     ESP_RETURN_ON_ERROR(i2s_channel_enable(s_tx), TAG, "tx en");
-    gpio_set_level(SPK_CTRL, 1);     /* 使能功放 */
+    vTaskDelay(pdMS_TO_TICKS(2));         /* 让时钟与零电平稳定 */
+    gpio_set_level(SPK_CTRL, 1);          /* 对零电平使能功放 */
+    vTaskDelay(pdMS_TO_TICKS(5));         /* 等 NS4168 软启动完成 */
     s_spk_on = true;
     return ESP_OK;
 }
@@ -138,7 +164,14 @@ esp_err_t bsp_audio_spk_start(int sample_rate)
 esp_err_t bsp_audio_spk_stop(void)
 {
     if (!s_spk_on) return ESP_OK;
-    gpio_set_level(SPK_CTRL, 0);
+    /* 下电时序：先推一小段静音把输出拉回零并冲掉 DMA 残留 → 关功放 → 等其进入 shutdown
+     * → 最后停 I2S，杜绝末尾直流跳变爆音。 */
+    static const int16_t zeros[256] = {0};
+    size_t bw;
+    for (int i = 0; i < 4; i++)           /* 4×256≈42ms@24k，> DMA 环(40ms) */
+        i2s_channel_write(s_tx, zeros, sizeof(zeros), &bw, pdMS_TO_TICKS(50));
+    gpio_set_level(SPK_CTRL, 0);          /* 先静音功放 */
+    vTaskDelay(pdMS_TO_TICKS(3));         /* 等放大器进入 shutdown */
     s_spk_on = false;
     return i2s_channel_disable(s_tx);
 }
@@ -146,7 +179,36 @@ esp_err_t bsp_audio_spk_stop(void)
 esp_err_t bsp_audio_spk_write(const int16_t *src, int samples)
 {
     if (!s_spk_on || !src || samples <= 0) return ESP_ERR_INVALID_STATE;
-    size_t bw = 0;
-    return i2s_channel_write(s_tx, src, samples * sizeof(int16_t), &bw, pdMS_TO_TICKS(1000));
+    int volume = s_spk_volume;
+    if (volume >= 100) {
+        size_t bw = 0;
+        return i2s_channel_write(s_tx, src, samples * sizeof(int16_t), &bw, pdMS_TO_TICKS(1000));
+    }
+
+    int16_t scaled[SPK_VOLUME_CHUNK_SAMPLES];
+    for (int offset = 0; offset < samples; offset += SPK_VOLUME_CHUNK_SAMPLES) {
+        int n = samples - offset;
+        if (n > SPK_VOLUME_CHUNK_SAMPLES) n = SPK_VOLUME_CHUNK_SAMPLES;
+        for (int i = 0; i < n; i++) {
+            int32_t v = (int32_t)src[offset + i] * volume / 100;
+            scaled[i] = (int16_t)v;
+        }
+        size_t bw = 0;
+        esp_err_t err = i2s_channel_write(s_tx, scaled, n * sizeof(int16_t),
+                                          &bw, pdMS_TO_TICKS(1000));
+        if (err != ESP_OK) return err;
+    }
+    return ESP_OK;
 }
 
+void bsp_audio_set_volume(int level)
+{
+    if (level < 0) level = 0;
+    if (level > 100) level = 100;
+    s_spk_volume = level;
+}
+
+int bsp_audio_get_volume(void)
+{
+    return s_spk_volume;
+}

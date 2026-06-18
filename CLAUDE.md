@@ -1,4 +1,5 @@
 # CLAUDE.md
+所有回复使用中文回复
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 

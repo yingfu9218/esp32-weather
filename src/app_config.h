@@ -35,4 +35,8 @@ esp_err_t app_config_get_client_id(char *buf, size_t len);
 esp_err_t app_config_load_brightness(int *level, int *auto_brightness);
 esp_err_t app_config_save_brightness(int level, int auto_brightness);
 
+// 系统音量偏好（0-100），独立保存，不触发配置观察者。
+esp_err_t app_config_load_volume(int *level);
+esp_err_t app_config_save_volume(int level);
+
 #endif

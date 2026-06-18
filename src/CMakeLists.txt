@@ -26,6 +26,7 @@ idf_component_register(
         "app_config.c"
         "app_httpd.c"
         "app_time.c"
+        "app_volume.c"
         "app_http.c"
         "app_weather.c"
         "app_claude.c"

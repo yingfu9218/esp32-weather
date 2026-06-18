@@ -94,6 +94,11 @@ typedef struct {
 void ui_brightness_update(brightness_t *d);
 
 typedef struct {
+    int level;
+} volume_t;
+void ui_volume_update(volume_t *d);
+
+typedef struct {
     int cpu_pct;
     char cpu_sub[24];
     int mem_pct;

@@ -7,6 +7,7 @@
 #include "app_wifi.h"
 #include "app_httpd.h"
 #include "app_time.h"
+#include "app_volume.h"
 #include "app_weather.h"
 #include "app_claude.h"
 #include "app_host_monitor.h"
@@ -32,6 +33,10 @@ void app_main(void)
     esp_err_t audio_ret = bsp_audio_init();
     if (audio_ret != ESP_OK) {
         ESP_LOGE(TAG, "audio init failed: %s", esp_err_to_name(audio_ret));
+    }
+    esp_err_t volume_ret = app_volume_init();
+    if (volume_ret != ESP_OK) {
+        ESP_LOGE(TAG, "volume init failed: %s", esp_err_to_name(volume_ret));
     }
     esp_err_t opus_ret = app_opus_init();
     if (opus_ret != ESP_OK) {

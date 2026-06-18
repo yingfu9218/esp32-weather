@@ -25,4 +25,8 @@ void ui_register_brightness_cb(void (*cb)(int level, int auto_brightness, int co
 // page8 内部在交互时调用（未注册则空操作）
 void ui_brightness_notify(int level, int auto_brightness, int commit);
 
+// 音量页（page13）滑块变化时触发；commit=0 实时应用，commit=1 保存。
+void ui_register_volume_cb(void (*cb)(int level, int commit));
+void ui_volume_notify(int level, int commit);
+
 #endif

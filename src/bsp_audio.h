@@ -18,5 +18,7 @@ esp_err_t bsp_audio_spk_start(int sample_rate); // 按播放采样率使能功�
 esp_err_t bsp_audio_spk_stop(void);             // 关闭功放（拉低 CTRL，消爆音）
 // 写入 PCM16 单声道样本，全部写完返回 ESP_OK
 esp_err_t bsp_audio_spk_write(const int16_t *src, int samples);
+void bsp_audio_set_volume(int level);           // 扬声器输出音量百分比，0-100
+int bsp_audio_get_volume(void);
 
 #endif

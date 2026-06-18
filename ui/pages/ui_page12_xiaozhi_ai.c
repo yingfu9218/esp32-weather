@@ -112,18 +112,16 @@ static int text_width(const char *text, const lv_font_t *font) {
 
 static int add_message(lv_obj_t *parent, const xiaozhi_message_t *msg, int y) {
     bool is_user = msg->role == XIAOZHI_MSG_USER;
-    /* Both bubbles share one full-GB2312 font; size/weight no longer
-       distinguishes roles (color, position and avatar do that). */
-    const lv_font_t *font = &font_ui_11_500;
+    const lv_font_t *font = &font_ui_14_500;
     const char *text = msg->text[0] ? msg->text : " ";
     const char *time = msg->time[0] ? msg->time : "--:--";
     int max_w = is_user ? USER_BUBBLE_MAX_W : ASSISTANT_BUBBLE_MAX_W;
     int min_w = is_user ? USER_BUBBLE_MIN_W : ASSISTANT_BUBBLE_MIN_W;
-    int text_w = clamp_int(text_width(text, font), 44, max_w - 54);
-    int bubble_w = clamp_int(text_w + 66, min_w, max_w);
-    int label_w = bubble_w - 54;
+    int text_w = clamp_int(text_width(text, font), 44, max_w - 26);
+    int bubble_w = clamp_int(text_w + 26, min_w, max_w);
+    int label_w = bubble_w - 26;
     int label_h = text_height(text, font, label_w);
-    int bubble_h = clamp_int(label_h + 14, 31, 88);
+    int bubble_h = clamp_int(label_h + 28, 44, 110);
     int bubble_x = is_user ? USER_BUBBLE_RIGHT - bubble_w : ASSISTANT_BUBBLE_X;
     int avatar_x = is_user ? USER_AVATAR_X : ROBOT_AVATAR_X;
     int avatar_w = is_user ? USER_AVATAR_W : ROBOT_AVATAR_W;
@@ -143,14 +141,14 @@ static int add_message(lv_obj_t *parent, const xiaozhi_message_t *msg, int y) {
     lv_label_set_text(l, text);
     lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
     label_style(l, font, C_TXT);
-    lv_obj_set_pos(l, bubble_x + 13, y + 7);
+    lv_obj_set_pos(l, bubble_x + 13, y + 8);
     lv_obj_set_size(l, label_w, label_h);
 
     lv_obj_t *t = lv_label_create(parent);
     lv_label_set_text(t, time);
     lv_label_set_long_mode(t, LV_LABEL_LONG_CLIP);
     label_style(t, &font_ui_11_500, lv_color_hex(0x9EB3D3));
-    lv_obj_set_pos(t, bubble_x + bubble_w - 34, y + bubble_h - 17);
+    lv_obj_set_pos(t, bubble_x + bubble_w - 34, y + bubble_h - 16);
     lv_obj_set_size(t, 31, 13);
 
     return y + bubble_h + CHAT_GAP;

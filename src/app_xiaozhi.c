@@ -42,8 +42,12 @@ static volatile bool s_recording;
 static volatile bool s_auto_release;
 static volatile bool s_tts_playing;
 static volatile bool s_initialized;
+static volatile bool s_talk_held;     /* 说话键是否按住（按下=true，松开=false）*/
+static volatile bool s_press_pending; /* 按下时 ws 未就绪：待连接就绪后自动开始录音 */
 
 static xiaozhi_state_t s_state = XIAOZHI_STATE_IDLE;
+
+static void start_recording(bool auto_release);
 
 static void log_heap(const char *label)
 {
@@ -95,6 +99,10 @@ static void config_snapshot_copy(app_config_t *out)
 static void on_config_changed(void)
 {
     config_snapshot_refresh();
+    /* 服务器配置可能已变：清掉缓存的 ws 端点，强制下次走完整 OTA 重新取址，
+     * 并立刻唤醒重连任务让新配置即时生效。*/
+    s_ws_url[0] = '\0';
+    if (s_xiaozhi_task) xTaskNotifyGive(s_xiaozhi_task);
 }
 
 /* POST {ota_url}，解析 websocket.url/token 与 activation.code。
@@ -174,6 +182,13 @@ static void handle_text_json(const char *data, int len)
             s_ws_ready = true;
             ESP_LOGI(TAG, "websocket hello received, ready (spk_rate=%d)", s_spk_rate);
             set_ui_state(XIAOZHI_STATE_IDLE);
+            /* 若用户在连接就绪前就按住了说话键，连上后立刻开始录音，
+             * 避免“第一次长按没反应、第二次才录”的问题。*/
+            if (s_press_pending && s_talk_held && !s_recording) {
+                s_press_pending = false;
+                ESP_LOGI(TAG, "pending press -> start recording");
+                start_recording(false);
+            }
         } else if (strcmp(type->valuestring, "stt") == 0) {
             const cJSON *t = cJSON_GetObjectItem(root, "text");
             if (cJSON_IsString(t)) ui_append(XIAOZHI_MSG_USER, t->valuestring);
@@ -274,6 +289,9 @@ static void ws_event_cb(void *arg, esp_event_base_t base, int32_t id, void *even
             s_ws_ready = false;
             ESP_LOGW(TAG, "websocket disconnected");
             if (s_ota_url[0] != '\0' && !s_activating) set_ui_state(XIAOZHI_STATE_CONNECTING);
+            /* 立刻唤醒重连任务，别等保活 sleep 到期，缩短“断线→可用”的不可用窗口，
+             * 避免下一次长按落在空档里录不上。*/
+            if (s_xiaozhi_task) xTaskNotifyGive(s_xiaozhi_task);
             break;
         default: break;
     }
@@ -434,31 +452,50 @@ static void mic_task(void *arg)
 static void xiaozhi_task(void *arg)
 {
     (void)arg;
+    int reconnect_fail = 0;   /* 直连重连连续失败计数，达阈值回退 OTA */
     while (1) {
         app_config_t cfg;
         config_snapshot_copy(&cfg);
         lv_strlcpy(s_ota_url, cfg.xiaozhi_ota_url, sizeof(s_ota_url));
+        /* 等待用可被按键唤醒：用户按住说话键但 ws 未就绪时会 notify 本任务，
+         * 立刻打断等待去重连，消除“断线空档内按键无响应”。*/
         if (s_ota_url[0] == '\0') {
             set_ui_state(XIAOZHI_STATE_UNCONFIGURED);
-            vTaskDelay(pdMS_TO_TICKS(5000));
+            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(5000));
             continue;
         }
         if (!app_wifi_is_connected()) {
             set_ui_state(XIAOZHI_STATE_CONNECTING);
-            vTaskDelay(pdMS_TO_TICKS(2000));
+            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(2000));
             continue;
         }
 
         /* 已连接：停止 OTA 轮询，仅保活；断线后(s_ws_ready=false)再走下方重连 */
-        if (s_ws_ready) { vTaskDelay(pdMS_TO_TICKS(3000)); continue; }
+        if (s_ws_ready) { ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(3000)); continue; }
         set_ui_state(XIAOZHI_STATE_CONNECTING);
+
+        /* 已激活且已知 ws 端点：直连重连，跳过 OTA HTTP 往返，把“断线→可用”窗口
+         * 从数秒压到亚秒级，避免“第一次长按落在重连空档里没录上、第二次才录”。
+         * 连续两次直连仍收不到 hello，才清空端点回退到完整 OTA 重新取址/激活。*/
+        if (s_ws_url[0] != '\0' && !s_activating) {
+            if (!s_recording) ws_connect();   /* 录音中不销毁/重建 s_ws */
+            int waited = 0;
+            while (!s_ws_ready && waited < 3000) { vTaskDelay(pdMS_TO_TICKS(100)); waited += 100; }
+            if (s_ws_ready) {
+                reconnect_fail = 0;
+            } else if (++reconnect_fail >= 2) {
+                reconnect_fail = 0;
+                s_ws_url[0] = '\0';           /* 回退：下轮走完整 OTA */
+            }
+            continue;
+        }
 
         if (ota_check() == ESP_OK && !s_activating) {
             ESP_LOGI(TAG, "activated, ws=%s", s_ws_url);
             if (!s_recording) ws_connect();   /* 录音中不销毁/重建 s_ws */
-            vTaskDelay(pdMS_TO_TICKS(15000));
+            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(15000));
         } else {
-            vTaskDelay(pdMS_TO_TICKS(5000));  /* 等后台绑定后重试 */
+            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(5000));  /* 等后台绑定后重试 */
         }
     }
 }
@@ -477,6 +514,12 @@ static void start_recording(bool auto_release)
             set_ui_state(XIAOZHI_STATE_UNCONFIGURED);
         } else if (!s_activating) {
             set_ui_state(XIAOZHI_STATE_CONNECTING);
+            /* 按住却未就绪（常见于服务器空闲断开后的重连空档）：记下意图并
+             * 立刻唤醒 xiaozhi_task 抢先重连；连上后 hello 处会自动开始录音。*/
+            if (s_talk_held) {
+                s_press_pending = true;
+                if (s_xiaozhi_task) xTaskNotifyGive(s_xiaozhi_task);
+            }
         }
         ESP_LOGW(TAG, "press ignored: websocket not ready");
         return;
@@ -499,13 +542,16 @@ static void start_recording(bool auto_release)
 
 void app_xiaozhi_press(void)
 {
+    s_talk_held = true;
     start_recording(false);
 }
 
 void app_xiaozhi_release(void)
 {
     ESP_LOGI(TAG, "release recording=%d ready=%d", s_recording ? 1 : 0, s_ws_ready ? 1 : 0);
-    s_recording = false;   /* mic_task 循环退出后自动发 stop */
+    s_talk_held = false;
+    s_press_pending = false;   /* 取消尚未就绪的待开始意图 */
+    s_recording = false;       /* mic_task 循环退出后自动发 stop */
     s_auto_release = false;
 }
 
