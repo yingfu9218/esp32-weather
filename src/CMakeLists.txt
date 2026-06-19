@@ -30,6 +30,7 @@ idf_component_register(
         "app_http.c"
         "app_weather.c"
         "app_claude.c"
+        "app_claude_stats.c"
         "app_host_monitor.c"
         "app_host_monitor_format.c"
         "app_xiaozhi.c"

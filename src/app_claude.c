@@ -6,8 +6,6 @@
 #include <string.h>
 #include <time.h>
 
-#include "cJSON.h"
-#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/idf_additions.h"
@@ -17,12 +15,13 @@
 #include "lvgl_port.h"
 #include "app_config.h"
 #include "app_http.h"
+#include "app_claude_stats.h"
 #include "app_time.h"
 #include "app_wifi.h"
 #include "ui.h"
 #include "ui_data.h"
 
-#define HTTP_BUF 4096
+#define HTTP_BUF 8192
 #define POLL_MS 30000
 
 static const char *TAG = "app_claude";
@@ -41,21 +40,6 @@ static void usage_async_cb(void *a)
     (void)a;
     ui_claude_usage_update(s_daily_cost, s_daily_pct, s_week_cost, s_week_pct,
                            s_window_pct, s_week_date);
-}
-
-static int pct(double used, double limit)
-{
-    if (limit <= 0) return 0;
-    int p = (int)((used / limit) * 100.0);
-    if (p < 0) p = 0;
-    if (p > 100) p = 100;
-    return p;
-}
-
-static double jnum(const cJSON *o, const char *k)
-{
-    const cJSON *it = cJSON_GetObjectItem(o, k);
-    return (it && cJSON_IsNumber(it)) ? it->valuedouble : 0.0;
 }
 
 static void normalize_domain(const char *in, char *out, size_t cap)
@@ -131,29 +115,20 @@ static void do_refresh(void)
     if (!buf) return;
     esp_err_t err = app_http_fetch(url, true, NULL, NULL, body, buf, HTTP_BUF, NULL);
     if (err == ESP_OK) {
-        cJSON *root = cJSON_Parse(buf);
-        const cJSON *data = root ? cJSON_GetObjectItem(root, "data") : NULL;
-        const cJSON *limits = data ? cJSON_GetObjectItem(data, "limits") : NULL;
-        if (limits) {
-            double dLimit = jnum(limits, "dailyCostLimit");
-            double dUsed  = jnum(limits, "currentDailyCost");
-            double wLimit = jnum(limits, "weeklyOpusCostLimit");
-            double wUsed  = jnum(limits, "weeklyOpusCost");
-            double windowUsed = jnum(limits, "currentWindowCost");
-            double rateLimit = jnum(limits, "rateLimitCost");
-            snprintf(s_daily_cost, sizeof(s_daily_cost), "$%.4f /$%.2f", dUsed, dLimit);
-            snprintf(s_week_cost, sizeof(s_week_cost), "$%.4f / $%.2f", wUsed, wLimit);
-            s_daily_pct = pct(dUsed, dLimit);
-            s_week_pct  = pct(wUsed, wLimit);
-            s_window_pct = pct(windowUsed, rateLimit);
+        app_claude_stats_t stats;
+        if (app_claude_parse_usage_json(buf, &stats)) {
+            snprintf(s_daily_cost, sizeof(s_daily_cost), "%s", stats.daily_cost);
+            snprintf(s_week_cost, sizeof(s_week_cost), "%s", stats.week_cost);
+            s_daily_pct = stats.daily_pct;
+            s_week_pct  = stats.week_pct;
+            s_window_pct = stats.window_pct;
             format_today(s_week_date, sizeof(s_week_date));
             lvgl_port_lock(); lv_async_call(usage_async_cb, NULL); lvgl_port_unlock();
-            ESP_LOGI(TAG, "claude updated: daily %.4f/%.2f weekly %.4f/%.2f window %.4f/%.2f",
-                     dUsed, dLimit, wUsed, wLimit, windowUsed, rateLimit);
+            ESP_LOGI(TAG, "claude updated: daily=%s %d%% weekly=%s %d%% window=%d%%",
+                     s_daily_cost, s_daily_pct, s_week_cost, s_week_pct, s_window_pct);
         } else {
             ESP_LOGW(TAG, "claude response parse failed");
         }
-        cJSON_Delete(root);
     } else {
         ESP_LOGW(TAG, "claude fetch failed: %s", esp_err_to_name(err));
     }
