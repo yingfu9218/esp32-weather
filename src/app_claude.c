@@ -2,10 +2,10 @@
 
 #include <stdbool.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/idf_additions.h"
@@ -111,8 +111,16 @@ static void do_refresh(void)
     snprintf(body, sizeof(body), "{\"apiId\":\"%s\"}", cfg.claude_appid);
     ESP_LOGI(TAG, "refresh claude domain=%s appid_len=%u", base, (unsigned)strlen(cfg.claude_appid));
 
-    char *buf = malloc(HTTP_BUF);
-    if (!buf) return;
+    char *buf = heap_caps_malloc(HTTP_BUF, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!buf) buf = heap_caps_malloc(HTTP_BUF, MALLOC_CAP_8BIT);
+    if (!buf) {
+        ESP_LOGW(TAG, "claude response buffer alloc failed: cap=%u free_8bit=%u largest_8bit=%u largest_spiram=%u",
+                 (unsigned)HTTP_BUF,
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT),
+                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT),
+                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM));
+        return;
+    }
     esp_err_t err = app_http_fetch(url, true, NULL, NULL, body, buf, HTTP_BUF, NULL);
     if (err == ESP_OK) {
         app_claude_stats_t stats;
@@ -132,7 +140,7 @@ static void do_refresh(void)
     } else {
         ESP_LOGW(TAG, "claude fetch failed: %s", esp_err_to_name(err));
     }
-    free(buf);
+    heap_caps_free(buf);
 }
 
 static void claude_task(void *arg)
