@@ -121,7 +121,8 @@ static void do_refresh(void)
                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM));
         return;
     }
-    esp_err_t err = app_http_fetch(url, true, NULL, NULL, body, buf, HTTP_BUF, NULL);
+    size_t out_len = 0;
+    esp_err_t err = app_http_fetch(url, true, NULL, NULL, body, buf, HTTP_BUF, &out_len);
     if (err == ESP_OK) {
         app_claude_stats_t stats;
         if (app_claude_parse_usage_json(buf, &stats)) {
@@ -135,7 +136,8 @@ static void do_refresh(void)
             ESP_LOGI(TAG, "claude updated: daily=%s %d%% weekly=%s %d%% window=%d%%",
                      s_daily_cost, s_daily_pct, s_week_cost, s_week_pct, s_window_pct);
         } else {
-            ESP_LOGW(TAG, "claude response parse failed");
+            ESP_LOGW(TAG, "claude response parse failed: len=%u preview='%.*s'",
+                     (unsigned)out_len, out_len > 160 ? 160 : (int)out_len, buf);
         }
     } else {
         ESP_LOGW(TAG, "claude fetch failed: %s", esp_err_to_name(err));
@@ -146,6 +148,7 @@ static void do_refresh(void)
 static void claude_task(void *arg)
 {
     (void)arg;
+    ESP_LOGI(TAG, "claude task started");
     while (1) {
         if (!s_active && !s_refresh_once) {
             ulTaskNotifyTake(pdTRUE, portMAX_DELAY);  // 页面没开 → 挂起
@@ -206,5 +209,8 @@ esp_err_t app_claude_init(void)
     app_wifi_register_observer(on_net);
     app_time_register_sync_observer(on_time_synced);
     app_config_register_observer(on_config_changed);
+    s_refresh_once = true;
+    xTaskNotifyGive(s_task);
+    ESP_LOGI(TAG, "claude init scheduled refresh");
     return ESP_OK;
 }
