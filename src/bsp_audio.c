@@ -22,7 +22,14 @@
 
 static const char *TAG = "bsp_audio";
 static i2s_chan_handle_t s_rx, s_tx;
-static bool s_mic_on, s_spk_on;
+static bool s_spk_on;
+/* 麦克风(I2S0 RX)会被唤醒词任务(xz_wake)和录音任务(xz_mic)并发使用。
+ * 用引用计数保护：任一方调用 mic_stop 都不会把对方仍在使用的 RX 通道关掉。
+ * 否则录音开始时唤醒任务一旦释放麦，就会把录音任务正在读的 I2S RX 直接 disable，
+ * 表现为"第一次长按录音读不到数据、第二次才正常"——这正是要修的竞态。*/
+static portMUX_TYPE s_mic_lock = portMUX_INITIALIZER_UNLOCKED;
+static int s_mic_users = 0;       /* 当前持有麦克风的任务数（唤醒+录音可同时持有）*/
+static bool s_mic_hw_on = false;  /* I2S RX 硬件实际是否已使能 */
 static int s_spk_rate;
 static int s_spk_volume = 100;
 static int32_t *s_mic_raw;
@@ -77,24 +84,49 @@ esp_err_t bsp_audio_init(void)
 
 esp_err_t bsp_audio_mic_start(void)
 {
-    if (s_mic_on) return ESP_OK;
-    if (!s_mic_raw) return ESP_ERR_INVALID_STATE;
+    taskENTER_CRITICAL(&s_mic_lock);
+    if (s_mic_users > 0) {            /* 已有使用者（唤醒或录音），硬件保持开启 */
+        s_mic_users++;
+        taskEXIT_CRITICAL(&s_mic_lock);
+        return ESP_OK;
+    }
+    bool need_enable = !s_mic_hw_on;
+    s_mic_users = 1;
+    if (need_enable) s_mic_hw_on = true;   /* 预占，避免并发重复 enable */
+    taskEXIT_CRITICAL(&s_mic_lock);
+
+    if (!need_enable) return ESP_OK;
+    if (!s_mic_raw) {
+        taskENTER_CRITICAL(&s_mic_lock); s_mic_hw_on = false; s_mic_users = 0; taskEXIT_CRITICAL(&s_mic_lock);
+        return ESP_ERR_INVALID_STATE;
+    }
     s_mic_read_warns = 0;
-    ESP_RETURN_ON_ERROR(i2s_channel_enable(s_rx), TAG, "rx en");
-    s_mic_on = true;
-    return ESP_OK;
+    esp_err_t err = i2s_channel_enable(s_rx);
+    if (err == ESP_OK) return ESP_OK;
+    ESP_LOGE(TAG, "mic enable failed: %s", esp_err_to_name(err));
+    taskENTER_CRITICAL(&s_mic_lock); s_mic_hw_on = false; s_mic_users = 0; taskEXIT_CRITICAL(&s_mic_lock);
+    return err;
 }
 
 esp_err_t bsp_audio_mic_stop(void)
 {
-    if (!s_mic_on) return ESP_OK;
-    s_mic_on = false;
+    taskENTER_CRITICAL(&s_mic_lock);
+    if (s_mic_users <= 0) { taskEXIT_CRITICAL(&s_mic_lock); return ESP_OK; }
+    s_mic_users--;
+    bool need_disable = (s_mic_users == 0);
+    if (need_disable) s_mic_hw_on = false;
+    taskEXIT_CRITICAL(&s_mic_lock);
+
+    if (!need_disable) return ESP_OK;   /* 仍有使用者，保持 RX 开启 */
     return i2s_channel_disable(s_rx);
 }
 
 int bsp_audio_mic_read(int16_t *dst, int max_samples, int timeout_ms)
 {
-    if (!s_mic_on || !s_mic_raw || !dst || max_samples <= 0) return 0;
+    taskENTER_CRITICAL(&s_mic_lock);
+    bool mic_on = s_mic_users > 0;
+    taskEXIT_CRITICAL(&s_mic_lock);
+    if (!mic_on || !s_mic_raw || !dst || max_samples <= 0) return 0;
     int got = 0;
     int empty_retries = 0;
     /* 容忍部分读：i2s_channel_read 偶尔带着部分数据返回 TIMEOUT，
