@@ -22,6 +22,7 @@ idf_component_register(
         "app_battery.c"
         "app_brightness.c"
         "app_button.c"
+        "app_powersave.c"
         "app_wifi.c"
         "app_config.c"
         "app_httpd.c"

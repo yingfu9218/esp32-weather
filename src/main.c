@@ -4,6 +4,7 @@
 #include "app_battery.h"
 #include "app_brightness.h"
 #include "app_button.h"
+#include "app_powersave.h"
 #include "app_wifi.h"
 #include "app_httpd.h"
 #include "app_time.h"
@@ -25,6 +26,12 @@ void app_main(void)
     esp_err_t brightness_ret = app_brightness_init();
     if (brightness_ret != ESP_OK) {
         ESP_LOGE(TAG, "brightness init failed: %s", esp_err_to_name(brightness_ret));
+    }
+    /* 节能服务尽早初始化：仅依赖背光服务，需趁内部 RAM 充足时创建任务，
+     * 否则放到 app_main 末尾会因小智/唤醒模型占满内部堆而 NO_MEM 失败。*/
+    esp_err_t powersave_ret = app_powersave_init();
+    if (powersave_ret != ESP_OK) {
+        ESP_LOGE(TAG, "powersave init failed: %s", esp_err_to_name(powersave_ret));
     }
     esp_err_t wifi_ret = app_wifi_init();
     if (wifi_ret != ESP_OK) {

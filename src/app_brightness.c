@@ -52,13 +52,14 @@ static void on_ui_change(int level, int auto_brightness, int commit)
     }
 }
 
-void app_brightness_toggle_screen(void)
+/* 设置屏幕开/关并应用背光；返回最终状态。on<0 表示取反（toggle）。*/
+static void apply_screen(int on)
 {
     bool screen_on;
     int level;
 
     if (s_lock) xSemaphoreTake(s_lock, portMAX_DELAY);
-    s_screen_on = !s_screen_on;
+    s_screen_on = (on < 0) ? !s_screen_on : (on != 0);
     screen_on = s_screen_on;
     level = s_level;
     if (s_lock) xSemaphoreGive(s_lock);
@@ -69,6 +70,30 @@ void app_brightness_toggle_screen(void)
         bsp_backlight_off();
     }
     ESP_LOGI(TAG, "screen %s", screen_on ? "on" : "off");
+}
+
+void app_brightness_toggle_screen(void)
+{
+    apply_screen(-1);
+}
+
+void app_brightness_screen_on(void)
+{
+    apply_screen(1);
+}
+
+void app_brightness_screen_off(void)
+{
+    apply_screen(0);
+}
+
+bool app_brightness_screen_is_on(void)
+{
+    bool screen_on;
+    if (s_lock) xSemaphoreTake(s_lock, portMAX_DELAY);
+    screen_on = s_screen_on;
+    if (s_lock) xSemaphoreGive(s_lock);
+    return screen_on;
 }
 
 esp_err_t app_brightness_init(void)

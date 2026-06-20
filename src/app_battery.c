@@ -35,6 +35,7 @@ static bool s_initialized;
 static SemaphoreHandle_t s_lock;
 static int s_percent;
 static int s_charging;
+static bool s_external = true;  /* 默认按外部供电处理，避免未采样时误息屏 */
 
 static adc_oneshot_unit_handle_t s_adc;
 static adc_cali_handle_t s_cali;
@@ -136,11 +137,12 @@ static void battery_async_cb(void *user_data)
     ui_battery_update(percent, charging);
 }
 
-static void push_battery_update(int percent, int charging)
+static void push_battery_update(int percent, int charging, bool external)
 {
     xSemaphoreTake(s_lock, portMAX_DELAY);
     s_percent = percent;
     s_charging = charging;
+    s_external = external;
     xSemaphoreGive(s_lock);
 
     lvgl_port_lock();
@@ -160,14 +162,26 @@ static void battery_task(void *arg)
             int pgood = gpio_get_level(BAT_PIN_PGOOD);
             int chg = gpio_get_level(BAT_PIN_CHG);
             int charging = (pgood == 0 && chg == 0) ? 1 : 0;
+            bool external = (pgood == 0);  /* PGOOD# 低=外部(USB)供电就绪 */
             ESP_LOGI(TAG, "VBAT=%dmV pct=%d%% chg=%d (pgood=%d chg#=%d)",
                      vbat_mv, percent, charging, pgood, chg);
-            push_battery_update(percent, charging);
+            push_battery_update(percent, charging, external);
         } else {
             ESP_LOGW(TAG, "battery read failed: %s", esp_err_to_name(err));
         }
         vTaskDelay(pdMS_TO_TICKS(BAT_POLL_MS));
     }
+}
+
+bool app_battery_on_external_power(void)
+{
+    bool external = true;
+    if (s_lock) {
+        xSemaphoreTake(s_lock, portMAX_DELAY);
+        external = s_external;
+        xSemaphoreGive(s_lock);
+    }
+    return external;
 }
 
 esp_err_t app_battery_init(void)

@@ -16,7 +16,9 @@
 #include "lvgl.h"
 #include "ui.h"
 
-#define LVGL_BUF_LINES 40
+/* 绘制缓冲为 DMA+内部 RAM。内部 DRAM 紧张，缩小行数腾出 DMA 内部 RAM 给
+ * WiFi 收发缓冲（避免丢包/局域网连不上）；代价是每帧多几次 flush，影响很小。*/
+#define LVGL_BUF_LINES 20
 #define LVGL_TICK_MS 2
 #define LVGL_TASK_DELAY_MS 5
 #define LVGL_TASK_STACK 16384

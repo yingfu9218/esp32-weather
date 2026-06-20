@@ -6,6 +6,7 @@
 #include "pages/ui_page11_service.h"
 #include "pages/ui_page12_xiaozhi_ai.h"
 #include "pages/ui_page13_volume.h"
+#include "pages/ui_page14_powersave.h"
 #include "pages/ui_page1_menu.h"
 #include "pages/ui_page2_clock.h"
 #include "pages/ui_page3_forecast.h"
@@ -17,8 +18,8 @@
 #include "pages/ui_page9_host.h"
 #include "ui_battery.h"
 
-static lv_obj_t *s_screen[14];
-static const int s_parent[14] = {0, 0, 1, 1, 1, 1, 5, 6, 5, 1, 5, 5, 1, 5};
+static lv_obj_t *s_screen[15];
+static const int s_parent[15] = {0, 0, 1, 1, 1, 1, 5, 6, 5, 1, 5, 5, 1, 5, 5};
 
 static void (*s_claude_active_cb)(bool active);
 
@@ -60,6 +61,17 @@ void ui_volume_notify(int level, int commit) {
     if (s_volume_cb) s_volume_cb(level, commit);
 }
 
+static void (*s_powersave_cb)(int enabled, int battery_only, int minutes, int commit);
+
+void ui_register_powersave_cb(void (*cb)(int enabled, int battery_only,
+                                         int minutes, int commit)) {
+    s_powersave_cb = cb;
+}
+
+void ui_powersave_notify(int enabled, int battery_only, int minutes, int commit) {
+    if (s_powersave_cb) s_powersave_cb(enabled, battery_only, minutes, commit);
+}
+
 lv_obj_t *ui_screen_get(int page) {
     if (page == 11 && !s_screen[11]) {
         s_screen[11] = ui_page11_service_create();
@@ -73,7 +85,11 @@ lv_obj_t *ui_screen_get(int page) {
         s_screen[13] = ui_page13_volume_create();
         ui_battery_attach(s_screen[13]);
     }
-    if (page < 1 || page > 13 || !s_screen[page]) return s_screen[1];
+    if (page == 14 && !s_screen[14]) {
+        s_screen[14] = ui_page14_powersave_create();
+        ui_battery_attach(s_screen[14]);
+    }
+    if (page < 1 || page > 14 || !s_screen[page]) return s_screen[1];
     return s_screen[page];
 }
 
@@ -109,8 +125,10 @@ void ui_init(void) {
     s_screen[10] = ui_page10_netinfo_create();
     s_screen[12] = ui_page12_xiaozhi_ai_create();
     s_screen[13] = ui_page13_volume_create();
+    /* page14（节能页）懒创建：避免开机就占用稀缺的内部 RAM 而挤垮
+     * websocket 任务创建（见 ui_screen_get / app_powersave）。*/
 
-    /* 在每个已创建页面右上角统一附加电池电量图标（页面11 懒加载时在
+    /* 在每个已创建页面右上角统一附加电池电量图标（页面11/14 懒加载时在
      * ui_screen_get 中附加）。不改动各页面自身逻辑与 UI。*/
     for (int p = 1; p <= 13; p++) ui_battery_attach(s_screen[p]);
 }

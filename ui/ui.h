@@ -29,4 +29,9 @@ void ui_brightness_notify(int level, int auto_brightness, int commit);
 void ui_register_volume_cb(void (*cb)(int level, int commit));
 void ui_volume_notify(int level, int commit);
 
+// 节能页（page14）开关/滑块变化时触发；commit=0 拖动中，commit=1 保存。
+void ui_register_powersave_cb(void (*cb)(int enabled, int battery_only,
+                                         int minutes, int commit));
+void ui_powersave_notify(int enabled, int battery_only, int minutes, int commit);
+
 #endif

@@ -2,7 +2,9 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include "app_brightness.h"
 #include "app_config.h"
+#include "app_powersave.h"
 #include "app_wifi.h"
 #include "app_opus.h"
 #include "app_time.h"
@@ -310,7 +312,10 @@ static esp_err_t ws_connect(void)
         .uri = s_ws_url,
         .headers = headers,
         .task_name = "xz_ws",
-        .task_stack = 3072,   /* WS protocol only; opus_decode moved to tts_task (PSRAM stack) */
+        /* WS 协议 + 小 JSON 解析（opus_decode 在 tts_task）；收到消息后会调
+         * set_ui_state→LVGL，栈不能太小。内部 RAM 已通过缩小 LCD 绘制缓冲腾出，
+         * 给足 4096 余量（2560 会在 hello 后处理消息时栈溢出重启）。*/
+        .task_stack = 4096,
         .task_prio = 5,
         .disable_auto_reconnect = true,
         .reconnect_timeout_ms = 3000,
@@ -542,6 +547,9 @@ static void start_recording(bool auto_release)
 
 void app_xiaozhi_press(void)
 {
+    /* 录音使用（IO1 长按 / 页内录音图标）唤醒屏幕并重置节能计时。*/
+    app_brightness_screen_on();
+    app_powersave_notify_activity();
     s_talk_held = true;
     start_recording(false);
 }
@@ -576,6 +584,9 @@ void app_xiaozhi_wake_status_snapshot(bool *initialized, bool *ws_ready,
 void app_xiaozhi_wake_trigger(void)
 {
     ESP_LOGI(TAG, "wake trigger");
+    /* 「你好小智」语音唤醒也唤醒屏幕并重置节能计时。*/
+    app_brightness_screen_on();
+    app_powersave_notify_activity();
     ui_nav_to_async(12);
     start_recording(true);
 }

@@ -99,6 +99,13 @@ typedef struct {
 void ui_volume_update(volume_t *d);
 
 typedef struct {
+    int enabled;       /* 是否开启节能 */
+    int battery_only;  /* 仅在电池模式下生效 */
+    int minutes;       /* 无操作多少分钟后进入节能（10-60） */
+} powersave_t;
+void ui_powersave_update(powersave_t *d);
+
+typedef struct {
     int cpu_pct;
     char cpu_sub[24];
     int mem_pct;

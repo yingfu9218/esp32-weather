@@ -8,6 +8,7 @@
 #include "cJSON.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "lvgl.h"
 #include "lvgl_port.h"
@@ -20,11 +21,29 @@
 #define QW_HOST "k636x8g66e.re.qweatherapi.com"
 #define QW_KEY  "489dfbdf94604d91a79eadc646757b64"
 #define HTTP_BUF 4096
-#define WEATHER_TASK_STACK 8192
+/* HTTPS 抓取(TLS 握手)+cJSON 解析较吃栈，8192 会在首次抓取时栈溢出。
+ * 仿 app_claude：用 region 快照避免 do_refresh 期间访问 NVS，从而把任务栈放
+ * PSRAM 并给足空间，既不占稀缺的内部 DRAM 又彻底避免溢出。*/
+#define WEATHER_TASK_STACK 16384
 #define REFRESH_PERIOD_MS (60 * 60 * 1000)
 
 static const char *TAG = "app_weather";
 static TaskHandle_t s_task;
+
+/* region 快照（NVS 在内部读取并缓存；weather 任务在 PSRAM 栈上只读快照，
+ * 不直接访问 NVS/flash，避免 cache 关闭期间访问 PSRAM 栈）。*/
+static char s_region[32];
+static SemaphoreHandle_t s_region_lock;
+
+static void region_cache_reload(void)
+{
+    app_config_t cfg;
+    if (app_config_load(&cfg) != ESP_OK) return;
+    if (s_region_lock) xSemaphoreTake(s_region_lock, portMAX_DELAY);
+    strncpy(s_region, cfg.weather_region, sizeof(s_region) - 1);
+    s_region[sizeof(s_region) - 1] = '\0';
+    if (s_region_lock) xSemaphoreGive(s_region_lock);
+}
 
 // QWeather 图标码 → weather_icon_t
 static weather_icon_t map_icon(int code)
@@ -140,8 +159,12 @@ static bool do_refresh(void)
         ESP_LOGW(TAG, "time not synced, skip weather refresh");
         return false;
     }
-    app_config_t cfg;
-    if (app_config_load(&cfg) != ESP_OK || cfg.weather_region[0] == '\0') {
+    char region[32];
+    if (s_region_lock) xSemaphoreTake(s_region_lock, portMAX_DELAY);
+    strncpy(region, s_region, sizeof(region) - 1);
+    region[sizeof(region) - 1] = '\0';
+    if (s_region_lock) xSemaphoreGive(s_region_lock);
+    if (region[0] == '\0') {
         ESP_LOGW(TAG, "no region configured, skip");
         return false;
     }
@@ -150,9 +173,9 @@ static bool do_refresh(void)
         ESP_LOGW(TAG, "weather buffer alloc failed: %u bytes", (unsigned)HTTP_BUF);
         return false;
     }
-    ESP_LOGI(TAG, "refresh weather region=%s", cfg.weather_region);
-    bool now_ok = fetch_now(cfg.weather_region, buf);
-    bool fc_ok = fetch_3d(cfg.weather_region, buf);
+    ESP_LOGI(TAG, "refresh weather region=%s", region);
+    bool now_ok = fetch_now(region, buf);
+    bool fc_ok = fetch_3d(region, buf);
     free(buf);
     return now_ok && fc_ok;
 }
@@ -171,7 +194,7 @@ static void weather_task(void *arg)
 }
 
 static void on_net(bool connected) { if (connected) app_weather_notify(); }
-static void on_config_changed(void) { app_weather_notify(); }
+static void on_config_changed(void) { region_cache_reload(); app_weather_notify(); }
 static void on_time_synced(void) { app_weather_notify(); }
 
 void app_weather_notify(void)
@@ -187,11 +210,15 @@ void app_weather_notify(void)
 esp_err_t app_weather_init(void)
 {
     /*
-     * Keep this stack in internal RAM: do_refresh() reads NVS via app_config_load().
-     * NVS flash access temporarily disables cache, so a PSRAM stack can trip
-     * esp_task_stack_is_sane_cache_disabled().
+     * 任务栈放 PSRAM（省内部 DRAM）：do_refresh() 不再访问 NVS，改用 s_region
+     * 快照，故 cache 关闭期间不会访问本任务的 PSRAM 栈，安全（同 app_claude）。
      */
-    BaseType_t ret = xTaskCreate(weather_task, "app_weather", WEATHER_TASK_STACK, NULL, 3, &s_task);
+    if (!s_region_lock) s_region_lock = xSemaphoreCreateMutex();
+    region_cache_reload();  /* 在内部上下文先读一次 NVS 缓存 region */
+    BaseType_t ret = xTaskCreatePinnedToCoreWithCaps(weather_task, "app_weather",
+                                                     WEATHER_TASK_STACK, NULL, 3,
+                                                     &s_task, tskNO_AFFINITY,
+                                                     MALLOC_CAP_SPIRAM);
     if (ret != pdPASS) return ESP_ERR_NO_MEM;
 
     app_wifi_register_observer(on_net);

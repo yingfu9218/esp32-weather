@@ -39,4 +39,10 @@ esp_err_t app_config_save_brightness(int level, int auto_brightness);
 esp_err_t app_config_load_volume(int *level);
 esp_err_t app_config_save_volume(int level);
 
+// 节能偏好（独立保存，不触发配置观察者）。
+// 读取：未存过时保持调用方传入的默认值。
+// enabled/battery_only 为 0/1；minutes 范围 10-60。
+esp_err_t app_config_load_powersave(int *enabled, int *battery_only, int *minutes);
+esp_err_t app_config_save_powersave(int enabled, int battery_only, int minutes);
+
 #endif

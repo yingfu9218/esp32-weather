@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "app_brightness.h"
+#include "app_powersave.h"
 #include "app_xiaozhi.h"
 #include "driver/gpio.h"
 #include "esp_check.h"
@@ -158,6 +159,8 @@ static void button_task(void *arg)
         stable_pressed = sample;
         if (!stable_pressed) {
             app_brightness_toggle_screen();
+            /* IO38 唤醒/息屏均视为一次活动，重置节能无操作计时。*/
+            app_powersave_notify_activity();
         }
     }
 }

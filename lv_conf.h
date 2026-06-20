@@ -40,7 +40,9 @@
  * - LV_STDLIB_RTTHREAD:    RT-Thread implementation
  * - LV_STDLIB_CUSTOM:      Implement the functions externally
  */
-#define LV_USE_STDLIB_MALLOC    LV_STDLIB_CLIB
+/* 自定义内存分配：固件上把 LVGL 对象分配导向 PSRAM（见 ui/lv_port_mem.c），
+ * 释放稀缺的内部 DRAM，避免 WiFi/websocket 因内部堆耗尽而失败。*/
+#define LV_USE_STDLIB_MALLOC    LV_STDLIB_CUSTOM
 
 /** Possible values
  * - LV_STDLIB_BUILTIN:     LVGL's built in implementation
