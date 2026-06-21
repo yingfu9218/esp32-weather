@@ -48,6 +48,7 @@ static volatile bool s_talk_held;     /* 说话键是否按住（按下=true，�
 static volatile bool s_press_pending; /* 按下时 ws 未就绪：待连接就绪后自动开始录音 */
 
 static xiaozhi_state_t s_state = XIAOZHI_STATE_IDLE;
+static volatile uint32_t s_thinking_since_ms;  /* 进 THINKING 的时间戳，用于超时自愈 */
 
 static void start_recording(bool auto_release);
 
@@ -320,6 +321,7 @@ static esp_err_t ws_connect(void)
         .disable_auto_reconnect = true,
         .reconnect_timeout_ms = 3000,
         .network_timeout_ms = 8000,
+        .ping_interval_sec = 5,     /* 主动心跳：服务器静默断开(半断)时 s_ws_ready 仍 true，靠 ping 及时检测，避免卡 THINKING 直到 TCP 超时 */
         .buffer_size = 1024,
     };
     ESP_LOGI(TAG, "websocket start uri=%s token_len=%u", s_ws_url, (unsigned)strlen(s_ws_token));
@@ -450,6 +452,7 @@ static void mic_task(void *arg)
             ESP_LOGW(TAG, "mic peak is very low; check I2S slot/gain or microphone wiring");
         }
         set_ui_state(XIAOZHI_STATE_THINKING);
+        s_thinking_since_ms = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
     }
 }
 
@@ -476,7 +479,21 @@ static void xiaozhi_task(void *arg)
         }
 
         /* 已连接：停止 OTA 轮询，仅保活；断线后(s_ws_ready=false)再走下方重连 */
-        if (s_ws_ready) { ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(3000)); continue; }
+        if (s_ws_ready) {
+            /* THINKING 超时自愈：LLM 不响应或 ws 半断时，mic_task 把 state 置 THINKING
+             * 后永不回 IDLE，wake_task 一直 waiting → 唤醒词永久失效。超 15s 主动重连
+             * ws（配合 ping_interval 双保险），恢复唤醒可用。*/
+            if (s_state == XIAOZHI_STATE_THINKING && s_thinking_since_ms &&
+                (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS) - s_thinking_since_ms > 15000) {
+                ESP_LOGW(TAG, "thinking timeout (LLM no response?), force reconnect");
+                s_thinking_since_ms = 0;
+                s_ws_ready = false;
+                set_ui_state(XIAOZHI_STATE_CONNECTING);
+                if (!s_recording) ws_connect();
+            }
+            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(3000));
+            continue;
+        }
         set_ui_state(XIAOZHI_STATE_CONNECTING);
 
         /* 已激活且已知 ws 端点：直连重连，跳过 OTA HTTP 往返，把“断线→可用”窗口
@@ -563,11 +580,18 @@ void app_xiaozhi_release(void)
     s_auto_release = false;
 }
 
+static volatile bool s_wake_paused;   /* 节能息屏：置 true 让 wake_task 自行 release mic+模型 */
+
 bool app_xiaozhi_wake_is_allowed(void)
 {
     return s_initialized && s_ws_ready && !s_activating && !s_recording &&
-           !s_tts_playing && s_state == XIAOZHI_STATE_IDLE;
+           !s_tts_playing && s_state == XIAOZHI_STATE_IDLE && !s_wake_paused;
 }
+
+/* 节能服务调用：息屏时停唤醒词（wake_task 下轮自行 release，零竞态），
+ * 唤醒时恢复（wake_task 下轮自行 wake_runtime_init + mic_start，失败有重试）。*/
+void app_xiaozhi_wake_pause(void)  { s_wake_paused = true; }
+void app_xiaozhi_wake_resume(void) { s_wake_paused = false; }
 
 void app_xiaozhi_wake_status_snapshot(bool *initialized, bool *ws_ready,
                                       bool *activating, bool *recording,

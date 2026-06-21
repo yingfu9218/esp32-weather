@@ -3,11 +3,16 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "app_aht20.h"
 #include "app_battery.h"
 #include "app_brightness.h"
 #include "app_config.h"
+#include "app_weather.h"
+#include "app_wifi.h"
+#include "app_xiaozhi.h"
 #include "esp_err.h"
 #include "esp_log.h"
+#include "esp_pm.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -22,11 +27,13 @@ static const char *TAG = "app_powersave";
 #define PS_DEFAULT_BAT    1
 #define PS_DEFAULT_MIN    10
 #define PS_POLL_MS        1000
-#define PS_TASK_STACK     3072
+#define PS_TASK_STACK     8192   /* enter/exit_low_power 调多个服务+LVGL 接口，留足栈；放 PSRAM 不占内部 RAM */
 #define PS_TASK_PRIORITY  1
 
 static SemaphoreHandle_t s_lock;
+static SemaphoreHandle_t s_state_lock;   /* 串行化 enter_low_power/exit_low_power */
 static TaskHandle_t s_task;
+static volatile bool s_sleeping;         /* 是否已进入低功耗（息屏+停外设）*/
 static int s_enabled = PS_DEFAULT_EN;
 static int s_battery_only = PS_DEFAULT_BAT;
 static int s_minutes = PS_DEFAULT_MIN;
@@ -36,6 +43,62 @@ static bool s_initialized;
 static uint32_t now_ms(void)
 {
     return (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
+}
+
+/* PM 锁：亮屏活动期持有 → 钉死 160MHz + 禁 light-sleep（等同未开 PM 的行为，
+ * 保证录音/小智 ws/唤醒词时序不被调频或休眠打断）；仅 enter_low_power 释放，
+ * 让 DFS+light-sleep 真正生效。esp_pm_configure 把 light_sleep_enable 设 true 只是
+ * “允许”，是否休眠由这两把锁闸门控制。*/
+static esp_pm_lock_handle_t s_pm_lock_freq;   /* ESP_PM_CPU_FREQ_MAX */
+static esp_pm_lock_handle_t s_pm_lock_nols;   /* ESP_PM_NO_LIGHT_SLEEP */
+static bool s_pm_held;                         /* 当前是否持锁（亮屏态）*/
+
+/* 开启动态调频(DFS)+ 自动 light-sleep，但用锁把节能限定在息屏窗口。需配套
+ * CONFIG_PM_ENABLE + CONFIG_FREERTOS_USE_TICKLESS_IDLE(见 sdkconfig)；未开这两个
+ * 宏时 esp_pm_configure 返回 NOT_SUPPORTED，仅日志告警、不影响启动。
+ * 注意：LVGL 已改按需 tick、息屏降到 5Hz，否则周期定时器会每 2ms 打断 light-sleep。*/
+static void configure_pm(void)
+{
+    esp_pm_config_t cfg = {
+        .max_freq_mhz = 160,        /* 与 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ 一致 */
+        .min_freq_mhz = 40,         /* XTAL 频率，空闲时降到此 */
+        .light_sleep_enable = true, /* 允许 light-sleep；实际由 PM 锁闸门控制 */
+    };
+    esp_err_t err = esp_pm_configure(&cfg);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "esp_pm_configure failed: %s (PM_ENABLE/TICKLESS 未开?)",
+                 esp_err_to_name(err));
+        return;
+    }
+    /* 创建并立即持锁：开机即亮屏态，节能默认不介入。*/
+    if (esp_pm_lock_create(ESP_PM_CPU_FREQ_MAX, 0, "ps_freq", &s_pm_lock_freq) != ESP_OK ||
+        esp_pm_lock_create(ESP_PM_NO_LIGHT_SLEEP, 0, "ps_nols", &s_pm_lock_nols) != ESP_OK) {
+        ESP_LOGW(TAG, "esp_pm_lock_create failed; PM 节能闸门不可用");
+        return;
+    }
+    esp_pm_lock_acquire(s_pm_lock_freq);
+    esp_pm_lock_acquire(s_pm_lock_nols);
+    s_pm_held = true;
+    ESP_LOGI(TAG, "pm: DFS 40-160MHz + light-sleep ready (锁定中，仅息屏放行)");
+}
+
+/* allow=true：放行节能（释放锁→DFS+light-sleep 生效），enter_low_power 调用。
+ * allow=false：钉死满速禁休眠（取锁），exit_low_power 调用。串行于 s_state_lock，
+ * 与 s_sleeping 状态严格交替，acquire/release 自然配平。*/
+static void pm_allow_lowpower(bool allow)
+{
+    if (!s_pm_lock_freq || !s_pm_lock_nols) return;   /* PM 不可用：直接跳过 */
+    if (allow && s_pm_held) {
+        esp_pm_lock_release(s_pm_lock_nols);
+        esp_pm_lock_release(s_pm_lock_freq);
+        s_pm_held = false;
+        ESP_LOGI(TAG, "pm: 放行低功耗（DFS+light-sleep 生效）");
+    } else if (!allow && !s_pm_held) {
+        esp_pm_lock_acquire(s_pm_lock_freq);
+        esp_pm_lock_acquire(s_pm_lock_nols);
+        s_pm_held = true;
+        ESP_LOGI(TAG, "pm: 锁定满速（退出低功耗）");
+    }
 }
 
 void app_powersave_notify_activity(void)
@@ -64,7 +127,7 @@ static void sync_ui(void *user_data)
 /* page14 交互回调（LVGL 任务上下文）。commit=1 时落盘。*/
 static void on_ui_change(int enabled, int battery_only, int minutes, int commit)
 {
-    if (minutes < 10) minutes = 10;
+    if (minutes < 1) minutes = 1;
     if (minutes > 60) minutes = 60;
 
     if (s_lock) xSemaphoreTake(s_lock, portMAX_DELAY);
@@ -78,6 +141,44 @@ static void on_ui_change(int enabled, int battery_only, int minutes, int commit)
         esp_err_t err = app_config_save_powersave(enabled, battery_only, minutes);
         if (err != ESP_OK) ESP_LOGW(TAG, "persist failed: %s", esp_err_to_name(err));
     }
+}
+
+/* 进入低功耗：息屏后停掉非必要外设/服务，真正省电。背光已由 app_brightness_screen_off 关。
+ * 顺序：先停唤醒词（最大耗电源）、WiFi 降功耗、停后台任务，最后协作式停 LVGL+关面板。*/
+static void enter_low_power(void)
+{
+    xSemaphoreTake(s_state_lock, portMAX_DELAY);
+    if (s_sleeping || app_brightness_screen_is_on()) {
+        xSemaphoreGive(s_state_lock); return;   /* 重入保护：已进入或中途亮屏则反悔 */
+    }
+    s_sleeping = true;
+    xSemaphoreGive(s_state_lock);
+    ESP_LOGI(TAG, "enter low-power");
+
+    app_xiaozhi_wake_pause();     /* 1. 停唤醒词（wake_task 异步释放 mic+模型，零竞态）*/
+    app_wifi_set_powersave(true); /* 2. PS_MIN_MODEM */
+    app_aht20_set_paused(true);   /* 3. 停温湿度采样 */
+    app_weather_set_paused(true); /* 4. 停天气刷新 */
+    lvgl_port_suspend();          /* 5. 协作式停 LVGL + 关显示面板 */
+    pm_allow_lowpower(true);      /* 6. 最后放行 DFS+light-sleep（前面外设全部静默后才降功耗）*/
+}
+
+/* 退出低功耗：唤醒后逆序无损恢复。亮屏入口都已调 app_brightness_screen_on，
+ * powersave_task 下一轮检测到 screen_on 触发本函数。*/
+static void exit_low_power(void)
+{
+    xSemaphoreTake(s_state_lock, portMAX_DELAY);
+    if (!s_sleeping) { xSemaphoreGive(s_state_lock); return; }
+    s_sleeping = false;
+    xSemaphoreGive(s_state_lock);
+    ESP_LOGI(TAG, "exit low-power");
+
+    pm_allow_lowpower(false);      /* 0. 先钉死满速禁休眠，再恢复各外设（避免恢复期被降频/休眠打断）*/
+    lvgl_port_resume();            /* 1. 开面板 + 恢复 LVGL task（立即重绘一帧）*/
+    app_aht20_set_paused(false);   /* 2. 恢复温湿度 */
+    app_weather_set_paused(false); /* 3. 恢复天气（内部 notify 立即重抓）*/
+    app_wifi_set_powersave(false); /* 4. PS_NONE */
+    app_xiaozhi_wake_resume();     /* 5. 恢复唤醒词（wake_task 异步 mic_start，失败有重试）*/
 }
 
 static void powersave_task(void *arg)
@@ -122,12 +223,23 @@ static void powersave_task(void *arg)
                      app_brightness_screen_is_on() ? 1 : 0);
         }
 
-        if (!ps_mode) continue;
+        if (!ps_mode) {
+            /* 节能被关（用户关开关 / 切非电池模式）：退出已进入的低功耗。*/
+            if (s_sleeping) exit_low_power();
+            continue;
+        }
 
         if (idle >= threshold && app_brightness_screen_is_on()) {
             ESP_LOGI(TAG, "idle %ums >= %ums, enter powersave (screen off)",
                      (unsigned)idle, (unsigned)threshold);
             app_brightness_screen_off();
+        }
+
+        /* 低功耗状态机：唯一判据是屏幕开关。息屏→停外设，亮屏→无损恢复。*/
+        if (!app_brightness_screen_is_on() && !s_sleeping) {
+            enter_low_power();
+        } else if (app_brightness_screen_is_on() && s_sleeping) {
+            exit_low_power();
         }
     }
 }
@@ -138,6 +250,10 @@ esp_err_t app_powersave_init(void)
 
     s_lock = xSemaphoreCreateMutex();
     if (!s_lock) return ESP_ERR_NO_MEM;
+    s_state_lock = xSemaphoreCreateMutex();
+    if (!s_state_lock) return ESP_ERR_NO_MEM;
+
+    configure_pm();
 
     s_enabled = PS_DEFAULT_EN;
     s_battery_only = PS_DEFAULT_BAT;

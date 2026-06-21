@@ -1,5 +1,6 @@
 #include "lvgl_port.h"
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "bsp_display.h"
@@ -17,10 +18,13 @@
 #include "ui.h"
 
 /* 绘制缓冲为 DMA+内部 RAM。内部 DRAM 紧张，缩小行数腾出 DMA 内部 RAM 给
- * WiFi 收发缓冲（避免丢包/局域网连不上）；代价是每帧多几次 flush，影响很小。*/
-#define LVGL_BUF_LINES 20
-#define LVGL_TICK_MS 2
+ * WiFi 收发缓冲（避免丢包/局域网连不上）；代价是每帧多几次 flush，影响很小。
+ * 10 行：开 PM_ENABLE 后约 5-10KB PM/sleep 代码被强制进 IRAM（S3 上不可关，见
+ * esp_pm Kconfig 的 PM_SLEEP_FUNC_IN_IRAM），挤占内部堆导致 websocket 任务栈
+ * (4096) 无连续内部块、ws 永远连不上。从 20→10 还回 ~9.6KB 内部 RAM 补偿。*/
+#define LVGL_BUF_LINES 10
 #define LVGL_TASK_DELAY_MS 5
+#define LVGL_SUSPEND_DELAY_MS 200  /* 息屏时 LVGL 轮询间隔：仍周期跑 lv_timer_handler 排空 timer（不堆积→不触发看门狗），但把 CPU 唤醒从 200Hz 降到 5Hz 省电 */
 #define LVGL_TASK_STACK 16384
 #define LVGL_TASK_PRIORITY 2
 
@@ -28,6 +32,8 @@ static const char *TAG = "lvgl_port";
 static esp_lcd_panel_handle_t s_panel;
 static esp_lcd_panel_io_handle_t s_panel_io;
 static SemaphoreHandle_t s_lvgl_mutex;
+static TaskHandle_t s_lvgl_task;
+static volatile bool s_suspended;   /* 息屏低功耗：lvgl_task 据此降频空转 */
 
 void lvgl_port_lock(void)
 {
@@ -41,6 +47,30 @@ void lvgl_port_unlock(void)
     if (s_lvgl_mutex) {
         xSemaphoreGiveRecursive(s_lvgl_mutex);
     }
+}
+
+void lvgl_port_suspend(void)
+{
+    /* 息屏：关闭 LCD 面板显示输出（省面板驱动电流），并把 LVGL 任务降频空转。
+     * LVGL 任务不能完全停——否则 time_task/battery_task 等持续 lv_async_call 创建
+     * 的 timer 会堆积，最终 lv_timer_create 卡死触发任务看门狗崩溃（曾导致息屏十几分
+     * 钟后唤醒黑屏）。降频到 5Hz 仍能周期性排空 timer，又把 CPU 唤醒次数砍到 1/40。
+     * 唤醒只靠物理按键(app_button 独立 GPIO 轮询)，与 LVGL 频率无关，故无唤醒延迟代价。
+     * 背光已由 app_brightness_screen_off 关闭。*/
+    lvgl_port_lock();
+    esp_lcd_panel_disp_on_off(s_panel, false);
+    s_suspended = true;
+    lvgl_port_unlock();
+}
+
+void lvgl_port_resume(void)
+{
+    /* 唤醒：恢复 LVGL 满速并开面板。LVGL 全程在跑、GRAM 一直被刷新（息屏期间仍以
+     * 5Hz 更新，最多 200ms 旧），开面板即显示最新画面，无白屏。*/
+    lvgl_port_lock();
+    s_suspended = false;
+    esp_lcd_panel_disp_on_off(s_panel, true);
+    lvgl_port_unlock();
 }
 
 static bool flush_ready_cb(esp_lcd_panel_io_handle_t panel_io,
@@ -82,10 +112,12 @@ static void touch_cb(lv_indev_t *indev, lv_indev_data_t *data)
     }
 }
 
-static void tick_cb(void *arg)
+/* 按需 tick：LVGL 主动读 esp_timer 走时，取代固定 2ms 周期 esp_timer。
+ * 周期 tick 会每 2ms 把芯片从自动 light-sleep 唤醒、使节能失效；按需读时钟后
+ * 息屏期间没有 2ms 定时器搅扰，CPU 才能在 WiFi DTIM 间隙真正睡下去。*/
+static uint32_t lvgl_tick_get_ms(void)
 {
-    (void)arg;
-    lv_tick_inc(LVGL_TICK_MS);
+    return (uint32_t)(esp_timer_get_time() / 1000);
 }
 
 static void lvgl_task(void *arg)
@@ -94,7 +126,14 @@ static void lvgl_task(void *arg)
     while (1) {
         lvgl_port_lock();
         uint32_t delay = lv_timer_handler();
+        bool suspended = s_suspended;
         lvgl_port_unlock();
+        /* 息屏：固定低频空转排空 timer，忽略 lv_timer_handler 返回值。delay 在锁外，
+         * 不阻塞 powersave_task / lvgl_port_resume 取锁。*/
+        if (suspended) {
+            vTaskDelay(pdMS_TO_TICKS(LVGL_SUSPEND_DELAY_MS));
+            continue;
+        }
         if (delay < LVGL_TASK_DELAY_MS) delay = LVGL_TASK_DELAY_MS;
         if (delay > 33) delay = 33;
         vTaskDelay(pdMS_TO_TICKS(delay));
@@ -107,6 +146,7 @@ esp_err_t lvgl_port_init(void)
     ESP_RETURN_ON_ERROR(bsp_touch_init(), TAG, "touch init failed");
 
     lv_init();
+    lv_tick_set_cb(lvgl_tick_get_ms);   /* 按需 tick，免去 2ms 周期定时器（见 lvgl_tick_get_ms）*/
     s_lvgl_mutex = xSemaphoreCreateRecursiveMutex();
     ESP_RETURN_ON_FALSE(s_lvgl_mutex != NULL, ESP_ERR_NO_MEM, TAG, "LVGL mutex create failed");
 
@@ -132,20 +172,11 @@ esp_err_t lvgl_port_init(void)
     lv_indev_set_display(indev, disp);
     lv_indev_set_read_cb(indev, touch_cb);
 
-    const esp_timer_create_args_t tick_args = {
-        .callback = tick_cb,
-        .name = "lvgl_tick",
-    };
-    esp_timer_handle_t tick_timer = NULL;
-    ESP_RETURN_ON_ERROR(esp_timer_create(&tick_args, &tick_timer), TAG, "esp_timer_create failed");
-    ESP_RETURN_ON_ERROR(esp_timer_start_periodic(tick_timer, LVGL_TICK_MS * 1000),
-                        TAG, "esp_timer_start_periodic failed");
-
     ui_init();
     lv_screen_load(ui_screen_get(1));
 
     BaseType_t task_ret = xTaskCreate(lvgl_task, "lvgl", LVGL_TASK_STACK, NULL,
-                                      LVGL_TASK_PRIORITY, NULL);
+                                      LVGL_TASK_PRIORITY, &s_lvgl_task);
     ESP_RETURN_ON_FALSE(task_ret == pdPASS, ESP_ERR_NO_MEM, TAG, "lvgl task create failed");
     ESP_LOGI(TAG, "LVGL ready");
     return ESP_OK;

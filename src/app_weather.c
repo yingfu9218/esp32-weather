@@ -29,6 +29,7 @@
 
 static const char *TAG = "app_weather";
 static TaskHandle_t s_task;
+static volatile bool s_paused;   /* 节能息屏：跳过天气刷新 */
 
 /* region 快照（NVS 在内部读取并缓存；weather 任务在 PSRAM 栈上只读快照，
  * 不直接访问 NVS/flash，避免 cache 关闭期间访问 PSRAM 栈）。*/
@@ -180,10 +181,20 @@ static bool do_refresh(void)
     return now_ok && fc_ok;
 }
 
+void app_weather_set_paused(bool paused)
+{
+    s_paused = paused;
+    if (!paused) app_weather_notify();   /* 解除暂停时立即重抓一次 */
+}
+
 static void weather_task(void *arg)
 {
     (void)arg;
     while (1) {
+        if (s_paused) {
+            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(REFRESH_PERIOD_MS));
+            continue;
+        }
         bool fetched = do_refresh();
         uint32_t wait_ms = fetched ? REFRESH_PERIOD_MS : 10000;
         ESP_LOGI(TAG, "weather task wait: fetched=%d wait_ms=%u",

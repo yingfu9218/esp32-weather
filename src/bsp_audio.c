@@ -34,6 +34,9 @@ static int s_spk_rate;
 static int s_spk_volume = 100;
 static int32_t *s_mic_raw;
 static uint32_t s_mic_read_warns;
+static int s_mic_ch;   /* 选用的麦克风声道(0=左/1=右)，粘滞，避免逐采样跳变给 wakenet 注入毛刺；默认左(ICS-43434 LR=GND 在左 slot) */
+static int s_mic_preclip_peak;
+static uint32_t s_mic_wraps;
 
 esp_err_t bsp_audio_init(void)
 {
@@ -101,6 +104,8 @@ esp_err_t bsp_audio_mic_start(void)
         return ESP_ERR_INVALID_STATE;
     }
     s_mic_read_warns = 0;
+    s_mic_preclip_peak = 0;
+    s_mic_wraps = 0;
     esp_err_t err = i2s_channel_enable(s_rx);
     if (err == ESP_OK) return ESP_OK;
     ESP_LOGE(TAG, "mic enable failed: %s", esp_err_to_name(err));
@@ -137,11 +142,23 @@ int bsp_audio_mic_read(int16_t *dst, int max_samples, int timeout_ms)
         esp_err_t err = i2s_channel_read(s_rx, s_mic_raw, batch * 2 * sizeof(int32_t), &br,
                                          pdMS_TO_TICKS(timeout_ms));
         int n = br / (2 * sizeof(int32_t));
+        /* 整段用同一声道，保证波形连贯（wakenet 对频谱敏感，逐采样在 L/R 间跳选会
+         * 注入毛刺、导致唤醒"靠运气"）。声道选择带粘滞：仅当另一路明显更强(>2x)才
+         * 切换，静音时不抖动，正常通话/唤醒锁定在麦克风所在那一路。*/
+        int64_t sumL = 0, sumR = 0;
         for (int i = 0; i < n; i++) {
-            int32_t left = s_mic_raw[i * 2];
-            int32_t right = s_mic_raw[i * 2 + 1];
-            int32_t raw = (abs((int)(right >> 8)) > abs((int)(left >> 8))) ? right : left;
-            dst[got + i] = (int16_t)(raw >> 14); /* 24bit->16bit + gain */
+            sumL += abs((int)(s_mic_raw[i * 2] >> 8));
+            sumR += abs((int)(s_mic_raw[i * 2 + 1] >> 8));
+        }
+        if (sumR > sumL * 2) s_mic_ch = 1;
+        else if (sumL > sumR * 2) s_mic_ch = 0;
+        for (int i = 0; i < n; i++) {
+            int32_t raw = s_mic_raw[i * 2 + s_mic_ch];
+            int32_t scaled = raw >> 14; /* 24bit->16bit + gain */
+            int magnitude = scaled < 0 ? -scaled : scaled;
+            if (magnitude > s_mic_preclip_peak) s_mic_preclip_peak = magnitude;
+            if (scaled > INT16_MAX || scaled < INT16_MIN) s_mic_wraps++;
+            dst[got + i] = (int16_t)scaled;
         }
         got += n;
         if (n == 0) {
@@ -155,6 +172,15 @@ int bsp_audio_mic_read(int16_t *dst, int max_samples, int timeout_ms)
         }
     }
     return got;
+}
+
+void bsp_audio_mic_signal_snapshot(int *channel, int *preclip_peak, uint32_t *wraps)
+{
+    taskENTER_CRITICAL(&s_mic_lock);
+    if (channel) *channel = s_mic_ch;
+    if (preclip_peak) *preclip_peak = s_mic_preclip_peak;
+    if (wraps) *wraps = s_mic_wraps;
+    taskEXIT_CRITICAL(&s_mic_lock);
 }
 
 /* 用静音填满 TX DMA 环。在 i2s_channel_enable() 之前调用，确保功放使能瞬间

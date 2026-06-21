@@ -16,7 +16,7 @@ static lv_obj_t *cb_enable, *cb_battery, *sld_min, *l_min;
 static powersave_t s_pending = {0, 1, 10};
 
 static int clamp_min(int m) {
-    if (m < 10) m = 10;
+    if (m < 1) m = 1;
     if (m > 60) m = 60;
     return m;
 }
@@ -96,12 +96,12 @@ lv_obj_t *ui_page14_powersave_create(void) {
 
     ui_panel(s, 22, 198, 426, 92, 18, C_PANEL, C_BORDER, 1);
     l_min = ui_label(s, "", 42, 214, 380, &font_ui_16_600, C_TXT, LV_TEXT_ALIGN_LEFT);
-    ui_label(s, "10", 42, 252, 22, &font_ui_15_500, C_TXT2, LV_TEXT_ALIGN_CENTER);
+    ui_label(s, "1", 42, 252, 22, &font_ui_15_500, C_TXT2, LV_TEXT_ALIGN_CENTER);
     ui_label(s, "60", 392, 252, 28, &font_ui_15_500, C_TXT2, LV_TEXT_ALIGN_CENTER);
     sld_min = lv_slider_create(s);
     lv_obj_set_pos(sld_min, 82, 262);
     lv_obj_set_size(sld_min, 286, 8);
-    lv_slider_set_range(sld_min, 10, 60);
+    lv_slider_set_range(sld_min, 1, 60);
     lv_obj_set_style_bg_color(sld_min, lv_color_hex(0x1D3D5D), LV_PART_MAIN);
     lv_obj_set_style_bg_color(sld_min, lv_color_hex(0x3C9DF0), LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(sld_min, lv_color_hex(0xF7F9FF), LV_PART_KNOB);

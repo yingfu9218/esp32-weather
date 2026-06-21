@@ -225,7 +225,7 @@ esp_err_t app_config_load_powersave(int *enabled, int *battery_only, int *minute
         *battery_only = v ? 1 : 0;
     }
     if (minutes && nvs_get_i32(h, K_PS_MIN, &v) == ESP_OK) {
-        if (v < 10) v = 10;
+        if (v < 1) v = 1;        /* 下限与 save/on_ui_change 一致（原 <10 是旧钳制，会把存好的 2 分钟读成 10）*/
         if (v > 60) v = 60;
         *minutes = (int)v;
     }
@@ -235,7 +235,7 @@ esp_err_t app_config_load_powersave(int *enabled, int *battery_only, int *minute
 
 esp_err_t app_config_save_powersave(int enabled, int battery_only, int minutes)
 {
-    if (minutes < 10) minutes = 10;
+    if (minutes < 1) minutes = 1;
     if (minutes > 60) minutes = 60;
     ESP_RETURN_ON_ERROR(ensure_nvs(), TAG, "nvs");
 

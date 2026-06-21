@@ -9,6 +9,8 @@ esp_err_t app_xiaozhi_init(void);   // 注册 wifi/config 观察者与 UI 按压
 void app_xiaozhi_press(void);       // 开始说话（IO1 或图标）
 void app_xiaozhi_release(void);     // 结束说话
 bool app_xiaozhi_wake_is_allowed(void);
+void app_xiaozhi_wake_pause(void);    /* 节能息屏：停唤醒词（按键唤醒） */
+void app_xiaozhi_wake_resume(void);   /* 唤醒恢复：重启唤醒词 */
 void app_xiaozhi_wake_status_snapshot(bool *initialized, bool *ws_ready,
                                       bool *activating, bool *recording,
                                       bool *tts_playing, xiaozhi_state_t *state);

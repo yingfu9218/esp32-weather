@@ -28,6 +28,7 @@
 static const char *TAG = "app_aht20";
 static bool s_initialized;
 static SemaphoreHandle_t s_lock;
+static volatile bool s_paused;   /* 节能息屏：跳过温湿度采样 */
 static int s_temperature;
 static int s_humidity;
 
@@ -123,10 +124,19 @@ static void push_clock_sensor_update(int temperature, int humidity)
     lvgl_port_unlock();
 }
 
+void app_aht20_set_paused(bool paused)
+{
+    s_paused = paused;
+}
+
 static void aht20_task(void *arg)
 {
     (void)arg;
     while (1) {
+        if (s_paused) {
+            vTaskDelay(pdMS_TO_TICKS(AHT20_POLL_MS));
+            continue;
+        }
         int temperature = 0;
         int humidity = 0;
         esp_err_t err = aht20_read_values(&temperature, &humidity);

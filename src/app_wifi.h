@@ -7,6 +7,7 @@
 #include "esp_err.h"
 
 esp_err_t app_wifi_init(void);
+void app_wifi_set_powersave(bool on);   /* on=true 切 MIN_MODEM（息屏省电），false 切回 NONE */
 void app_wifi_refresh_ui(void);
 void app_wifi_refresh_netinfo_ui(void);
 void app_wifi_scan(void);

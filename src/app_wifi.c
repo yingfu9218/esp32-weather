@@ -556,6 +556,20 @@ static void ip_event_handler(void *arg, esp_event_base_t event_base, int32_t eve
     notify_net_observers(true);
 }
 
+void app_wifi_set_powersave(bool on)
+{
+    /* 息屏切 MIN_MODEM 省 WiFi 功耗；唤醒切回 NONE 保证吞吐。connected 态可直接
+     * 切（IDF 下一个 DTIM 生效）。失败幂等：保持原 PS，不阻塞节能流程；掉线由
+     * reconnect_task 兜底。*/
+    wifi_ps_type_t ps = on ? WIFI_PS_MIN_MODEM : WIFI_PS_NONE;
+    esp_err_t err = esp_wifi_set_ps(ps);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "set_ps(%d) failed: %s", on ? 1 : 0, esp_err_to_name(err));
+        return;
+    }
+    ESP_LOGI(TAG, "wifi ps -> %s", on ? "MIN_MODEM" : "NONE");
+}
+
 esp_err_t app_wifi_init(void)
 {
     if (s_initialized) return ESP_OK;

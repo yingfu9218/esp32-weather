@@ -80,11 +80,19 @@ static bool wake_runtime_init(wake_runtime_t *rt)
         return false;
     }
 
-    model_iface_data_t *wn_data = wn->create(model_name, DET_MODE_90);
+    /* 单麦克风近场唤醒优先保证召回率。DET_MODE_95 是 WakeNet 官方提供的
+     * 高灵敏度模式；DET_MODE_90 在真机上即使收到清晰、满速的 16 kHz 音频，
+     * 仍经常漏掉“你好小智”。代价是误唤醒概率略升。*/
+    model_iface_data_t *wn_data = wn->create(model_name, DET_MODE_95);
     if (!wn_data) {
         ESP_LOGE(TAG, "WakeNet create failed for %s", model_name);
         return false;
     }
+
+    float default_threshold = wn->get_det_threshold(wn_data, 1);
+    int threshold_set = wn->set_det_threshold(wn_data, 0.50f, 1);
+    ESP_LOGI(TAG, "wake threshold %.3f -> %.3f (set=%d)", default_threshold,
+             wn->get_det_threshold(wn_data, 1), threshold_set);
 
     int chunk = wn->get_samp_chunksize(wn_data);
     int rate = wn->get_samp_rate(wn_data);
@@ -181,7 +189,12 @@ static void wake_task(void *arg)
         }
         TickType_t now = xTaskGetTickCount();
         if (now - last_log >= pdMS_TO_TICKS(5000)) {
-            ESP_LOGI(TAG, "wake listening frames=%u peak=%d", (unsigned)frames, peak);
+            int channel = 0;
+            int preclip_peak = 0;
+            uint32_t wraps = 0;
+            bsp_audio_mic_signal_snapshot(&channel, &preclip_peak, &wraps);
+            ESP_LOGI(TAG, "wake listening frames=%u peak=%d ch=%d preclip=%d wraps=%u",
+                     (unsigned)frames, peak, channel, preclip_peak, (unsigned)wraps);
             peak = 0;
             last_log = now;
         }
