@@ -90,7 +90,7 @@ static bool wake_runtime_init(wake_runtime_t *rt)
     }
 
     float default_threshold = wn->get_det_threshold(wn_data, 1);
-    int threshold_set = wn->set_det_threshold(wn_data, 0.50f, 1);
+    int threshold_set = wn->set_det_threshold(wn_data, 0.60f, 1);
     ESP_LOGI(TAG, "wake threshold %.3f -> %.3f (set=%d)", default_threshold,
              wn->get_det_threshold(wn_data, 1), threshold_set);
 
