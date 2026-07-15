@@ -8,6 +8,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 
 #define MIC_WS   GPIO_NUM_6
@@ -19,6 +20,7 @@
 #define SPK_CTRL GPIO_NUM_17
 #define MIC_READ_BATCH_SAMPLES 128
 #define SPK_VOLUME_CHUNK_SAMPLES 256
+#define SPK_SCALE_BUFFER_SAMPLES 2880
 
 static const char *TAG = "bsp_audio";
 static i2s_chan_handle_t s_rx, s_tx;
@@ -32,6 +34,8 @@ static int s_mic_users = 0;       /* 当前持有麦克风的任务数（唤醒+
 static bool s_mic_hw_on = false;  /* I2S RX 硬件实际是否已使能 */
 static int s_spk_rate;
 static int s_spk_volume = 100;
+static int16_t *s_spk_scaled;
+static SemaphoreHandle_t s_spk_lock;
 static int32_t *s_mic_raw;
 static uint32_t s_mic_read_warns;
 static int s_mic_ch;   /* 选用的麦克风声道(0=左/1=右)，粘滞，避免逐采样跳变给 wakenet 注入毛刺；默认左(ICS-43434 LR=GND 在左 slot) */
@@ -62,14 +66,28 @@ esp_err_t bsp_audio_init(void)
     s_mic_raw = heap_caps_malloc(MIC_READ_BATCH_SAMPLES * 2 * sizeof(*s_mic_raw),
                                  MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     if (!s_mic_raw) return ESP_ERR_NO_MEM;
+    /* 音量缩放中转缓冲放 PSRAM：i2s_channel_write 由 CPU 把数据拷进 DMA 描述符，
+     * 源缓冲不要求内部 RAM。这 5760B 若占内部 RAM，会挤得 websocket 任务
+     * (4096B 栈，必须内部 RAM)创建失败 → 小智永远"连接中"。*/
+    s_spk_scaled = heap_caps_malloc(SPK_SCALE_BUFFER_SAMPLES * sizeof(*s_spk_scaled),
+                                    MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!s_spk_scaled)
+        s_spk_scaled = heap_caps_malloc(SPK_SCALE_BUFFER_SAMPLES * sizeof(*s_spk_scaled),
+                                        MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    s_spk_lock = xSemaphoreCreateMutex();
+    if (!s_spk_lock) return ESP_ERR_NO_MEM;
+    if (!s_spk_scaled) {
+        ESP_LOGW(TAG, "speaker scale buffer unavailable; using chunked writes");
+    }
 
     /* 功放 I2S1 TX：16bit 单声道，采样率运行时按需重配。
      * auto_clear=true：欠载(队列空/网络抖动)时 DMA 自动补零而非重放上一段残留缓冲，
      *   消除播放中途的"嗡嗡/拉链"杂音。
-     * 加大 DMA 环(4×240≈40ms@24k)提升抖动容忍度，减少欠载次数。 */
+     * 8×512 在 44.1kHz 下约 93ms、24kHz 下约 171ms，可覆盖 SD 卡簇切换、
+     * LVGL 刷新和任务调度抖动，避免 DMA 短暂断粮。 */
     i2s_chan_config_t txc = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_1, I2S_ROLE_MASTER);
-    txc.dma_desc_num = 4;
-    txc.dma_frame_num = 240;
+    txc.dma_desc_num = 8;
+    txc.dma_frame_num = 512;
     txc.auto_clear = true;
     ESP_RETURN_ON_ERROR(i2s_new_channel(&txc, &s_tx, NULL), TAG, "tx chan");
     i2s_std_config_t txs = {
@@ -197,8 +215,12 @@ static void spk_preload_silence(void)
 
 esp_err_t bsp_audio_spk_start(int sample_rate)
 {
+    if (s_spk_lock) xSemaphoreTake(s_spk_lock, portMAX_DELAY);
     if (sample_rate <= 0) sample_rate = 24000;
-    if (s_spk_on && sample_rate == s_spk_rate) return ESP_OK;
+    if (s_spk_on && sample_rate == s_spk_rate) {
+        if (s_spk_lock) xSemaphoreGive(s_spk_lock);
+        return ESP_OK;
+    }
     if (s_spk_on) {                       /* 换采样率：先静音功放再重配，避免重配瞬间爆音 */
         gpio_set_level(SPK_CTRL, 0);
         i2s_channel_disable(s_tx);
@@ -206,41 +228,89 @@ esp_err_t bsp_audio_spk_start(int sample_rate)
     }
     if (sample_rate != s_spk_rate) {
         i2s_std_clk_config_t clk = I2S_STD_CLK_DEFAULT_CONFIG(sample_rate);
-        ESP_RETURN_ON_ERROR(i2s_channel_reconfig_std_clock(s_tx, &clk), TAG, "tx reclk");
+        esp_err_t err = i2s_channel_reconfig_std_clock(s_tx, &clk);
+        if (err != ESP_OK) {
+            if (s_spk_lock) xSemaphoreGive(s_spk_lock);
+            ESP_LOGE(TAG, "tx reclk: %s", esp_err_to_name(err));
+            return err;
+        }
         s_spk_rate = sample_rate;
     }
     /* 上电时序：预填静音 → 开 I2S(BCLK/WS+零数据稳定) → 再使能功放，杜绝开机爆音 */
     spk_preload_silence();
-    ESP_RETURN_ON_ERROR(i2s_channel_enable(s_tx), TAG, "tx en");
+    esp_err_t err = i2s_channel_enable(s_tx);
+    if (err != ESP_OK) {
+        if (s_spk_lock) xSemaphoreGive(s_spk_lock);
+        ESP_LOGE(TAG, "tx en: %s", esp_err_to_name(err));
+        return err;
+    }
     vTaskDelay(pdMS_TO_TICKS(2));         /* 让时钟与零电平稳定 */
     gpio_set_level(SPK_CTRL, 1);          /* 对零电平使能功放 */
     vTaskDelay(pdMS_TO_TICKS(5));         /* 等 NS4168 软启动完成 */
     s_spk_on = true;
+    if (s_spk_lock) xSemaphoreGive(s_spk_lock);
     return ESP_OK;
 }
 
 esp_err_t bsp_audio_spk_stop(void)
 {
-    if (!s_spk_on) return ESP_OK;
-    /* 下电时序：先推一小段静音把输出拉回零并冲掉 DMA 残留 → 关功放 → 等其进入 shutdown
+    if (s_spk_lock) xSemaphoreTake(s_spk_lock, portMAX_DELAY);
+    if (!s_spk_on) {
+        if (s_spk_lock) xSemaphoreGive(s_spk_lock);
+        return ESP_OK;
+    }
+    /* 下电时序：先推一小段静音把输出拉回零 → 关功放 → 等其进入 shutdown
      * → 最后停 I2S，杜绝末尾直流跳变爆音。 */
     static const int16_t zeros[256] = {0};
     size_t bw;
-    for (int i = 0; i < 4; i++)           /* 4×256≈42ms@24k，> DMA 环(40ms) */
+    for (int i = 0; i < 4; i++)
         i2s_channel_write(s_tx, zeros, sizeof(zeros), &bw, pdMS_TO_TICKS(50));
     gpio_set_level(SPK_CTRL, 0);          /* 先静音功放 */
     vTaskDelay(pdMS_TO_TICKS(3));         /* 等放大器进入 shutdown */
     s_spk_on = false;
-    return i2s_channel_disable(s_tx);
+    esp_err_t err = i2s_channel_disable(s_tx);
+    if (s_spk_lock) xSemaphoreGive(s_spk_lock);
+    return err;
+}
+
+static esp_err_t spk_write_all(const int16_t *src, int samples)
+{
+    const uint8_t *data = (const uint8_t *)src;
+    size_t total = (size_t)samples * sizeof(int16_t);
+    size_t offset = 0;
+    while (offset < total) {
+        size_t written = 0;
+        esp_err_t err = i2s_channel_write(s_tx, data + offset, total - offset,
+                                          &written, pdMS_TO_TICKS(1000));
+        if (err != ESP_OK) return err;
+        if (written == 0) return ESP_ERR_TIMEOUT;
+        offset += written;
+    }
+    return ESP_OK;
 }
 
 esp_err_t bsp_audio_spk_write(const int16_t *src, int samples)
 {
     if (!s_spk_on || !src || samples <= 0) return ESP_ERR_INVALID_STATE;
+    if (s_spk_lock) xSemaphoreTake(s_spk_lock, portMAX_DELAY);
+    if (!s_spk_on) {
+        if (s_spk_lock) xSemaphoreGive(s_spk_lock);
+        return ESP_ERR_INVALID_STATE;
+    }
     int volume = s_spk_volume;
     if (volume >= 100) {
-        size_t bw = 0;
-        return i2s_channel_write(s_tx, src, samples * sizeof(int16_t), &bw, pdMS_TO_TICKS(1000));
+        esp_err_t err = spk_write_all(src, samples);
+        if (s_spk_lock) xSemaphoreGive(s_spk_lock);
+        return err;
+    }
+
+    if (s_spk_scaled && samples <= SPK_SCALE_BUFFER_SAMPLES) {
+        for (int i = 0; i < samples; i++) {
+            s_spk_scaled[i] = (int16_t)((int32_t)src[i] * volume / 100);
+        }
+        esp_err_t err = spk_write_all(s_spk_scaled, samples);
+        if (s_spk_lock) xSemaphoreGive(s_spk_lock);
+        return err;
     }
 
     int16_t scaled[SPK_VOLUME_CHUNK_SAMPLES];
@@ -251,11 +321,13 @@ esp_err_t bsp_audio_spk_write(const int16_t *src, int samples)
             int32_t v = (int32_t)src[offset + i] * volume / 100;
             scaled[i] = (int16_t)v;
         }
-        size_t bw = 0;
-        esp_err_t err = i2s_channel_write(s_tx, scaled, n * sizeof(int16_t),
-                                          &bw, pdMS_TO_TICKS(1000));
-        if (err != ESP_OK) return err;
+        esp_err_t err = spk_write_all(scaled, n);
+        if (err != ESP_OK) {
+            if (s_spk_lock) xSemaphoreGive(s_spk_lock);
+            return err;
+        }
     }
+    if (s_spk_lock) xSemaphoreGive(s_spk_lock);
     return ESP_OK;
 }
 

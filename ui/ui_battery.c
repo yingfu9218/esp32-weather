@@ -11,7 +11,7 @@
 #define BAT_W 37
 #define BAT_H 18
 
-#define BAT_MAX_SLOTS 12
+#define BAT_MAX_SLOTS 20
 
 static lv_obj_t *s_imgs[BAT_MAX_SLOTS];
 static int s_count;

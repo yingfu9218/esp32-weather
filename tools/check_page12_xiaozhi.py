@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Lightweight source checks for the dynamic XiaoZhi AI LVGL page."""
 from pathlib import Path
+import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,10 +30,9 @@ page_src = page_c.read_text(encoding="utf-8")
 menu_src = read("ui/pages/ui_page1_menu.c")
 
 require("ui_page12_xiaozhi_ai_create" in ui_c, "page 12 is not created by ui_init/ui_screen_get")
-require(
-    "page > 12" in ui_c or "page >= 13" in ui_c or "page > 13" in ui_c or "page >= 14" in ui_c,
-    "ui_screen_get does not allow page 12",
-)
+page_limit = re.search(r"page\s*>\s*(\d+)", ui_c)
+require(page_limit and int(page_limit.group(1)) >= 12,
+        "ui_screen_get does not allow page 12")
 require("ui_xiaozhi_update" in ui_data_h, "dynamic XiaoZhi update API is missing")
 require("xiaozhi_message_t" in ui_data_h, "dynamic XiaoZhi message type is missing")
 require("xiaozhi_bg_decor" in assets_h, "XiaoZhi background asset declaration is missing")

@@ -7,6 +7,9 @@
 #include "pages/ui_page12_xiaozhi_ai.h"
 #include "pages/ui_page13_volume.h"
 #include "pages/ui_page14_powersave.h"
+#include "pages/ui_page15_audiobook_list.h"
+#include "pages/ui_page16_audiobook_detail.h"
+#include "pages/ui_page17_audiobook_player.h"
 #include "pages/ui_page1_menu.h"
 #include "pages/ui_page2_clock.h"
 #include "pages/ui_page3_forecast.h"
@@ -18,8 +21,10 @@
 #include "pages/ui_page9_host.h"
 #include "ui_battery.h"
 
-static lv_obj_t *s_screen[15];
-static const int s_parent[15] = {0, 0, 1, 1, 1, 1, 5, 6, 5, 1, 5, 5, 1, 5, 5};
+static lv_obj_t *s_screen[18];
+static const int s_parent[18] = {
+    0, 0, 1, 1, 1, 1, 5, 6, 5, 1, 5, 5, 1, 5, 5, 1, 15, 16
+};
 
 static void (*s_claude_active_cb)(bool active);
 
@@ -89,7 +94,19 @@ lv_obj_t *ui_screen_get(int page) {
         s_screen[14] = ui_page14_powersave_create();
         ui_battery_attach(s_screen[14]);
     }
-    if (page < 1 || page > 14 || !s_screen[page]) return s_screen[1];
+    if (page == 15 && !s_screen[15]) {
+        s_screen[15] = ui_page15_audiobook_list_create();
+        ui_battery_attach(s_screen[15]);
+    }
+    if (page == 16 && !s_screen[16]) {
+        s_screen[16] = ui_page16_audiobook_detail_create();
+        ui_battery_attach(s_screen[16]);
+    }
+    if (page == 17 && !s_screen[17]) {
+        s_screen[17] = ui_page17_audiobook_player_create();
+        ui_battery_attach(s_screen[17]);
+    }
+    if (page < 1 || page > 17 || !s_screen[page]) return s_screen[1];
     return s_screen[page];
 }
 

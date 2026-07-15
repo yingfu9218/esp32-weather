@@ -3,6 +3,10 @@
 
 #include "esp_err.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 esp_err_t lvgl_port_init(void);
 void lvgl_port_lock(void);
 void lvgl_port_unlock(void);
@@ -11,5 +15,9 @@ void lvgl_port_unlock(void);
  * 内部在持递归锁时操作，绝不 vTaskSuspend（会与持锁的 lvgl_task 死锁）。*/
 void lvgl_port_suspend(void);
 void lvgl_port_resume(void);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

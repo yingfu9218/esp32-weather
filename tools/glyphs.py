@@ -14,11 +14,14 @@ def walk(node):
         walk(child)
 
 
-with open(os.path.join(ROOT, "design.pen"), encoding="utf-8") as f:
-    design = json.load(f)
-
-for page in design.get("children", []):
-    walk(page)
+for filename in ("design.pen", "book.pen"):
+    path = os.path.join(ROOT, filename)
+    if not os.path.exists(path):
+        continue
+    with open(path, encoding="utf-8") as f:
+        design = json.load(f)
+    for page in design.get("children", []):
+        walk(page)
 
 common = (
     "北上广深圳市杭州成都重庆天津南京武汉西安苏州青岛沈阳长春哈尔滨"

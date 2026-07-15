@@ -46,6 +46,10 @@ static volatile bool s_tts_playing;
 static volatile bool s_initialized;
 static volatile bool s_talk_held;     /* 说话键是否按住（按下=true，松开=false）*/
 static volatile bool s_press_pending; /* 按下时 ws 未就绪：待连接就绪后自动开始录音 */
+static volatile bool s_abort_pending; /* 播放中按下(barge-in)：由 mic_task 发 abort。
+                                       * 不能在 start_recording 里直接发——它可能运行在
+                                       * LVGL 任务(触屏按下)，持 LVGL 锁再等 ws 锁，而
+                                       * ws 任务持 ws 锁分发消息时又在等 LVGL 锁，会 ABBA 死锁 */
 
 static xiaozhi_state_t s_state = XIAOZHI_STATE_IDLE;
 static volatile uint32_t s_thinking_since_ms;  /* 进 THINKING 的时间戳，用于超时自愈 */
@@ -206,11 +210,12 @@ static void handle_text_json(const char *data, int len)
                 } else if (strcmp(st->valuestring, "sentence_start") == 0 && cJSON_IsString(t)) {
                     ui_append(XIAOZHI_MSG_ASSISTANT, t->valuestring);
                 } else if (strcmp(st->valuestring, "stop") == 0) {
-                    /* 把停止信号排入队列，确保 tts_task 播完所有帧后再关功放，避免末尾杂音 */
-                    if (s_tts_q) {
-                        tts_pkt_t stop = { .data = NULL, .len = -1 };
-                        xQueueSend(s_tts_q, &stop, pdMS_TO_TICKS(200));
-                    } else {
+                    /* 把停止信号排入队列，确保 tts_task 播完所有帧后再关功放，避免末尾杂音。
+                     * 队列 16 深、每帧 60ms，1s 内必能腾出槽位；若仍失败必须直接兜底关闭，
+                     * 否则 s_tts_playing 永远为 true → 唤醒词从此失效。*/
+                    tts_pkt_t stop = { .data = NULL, .len = -1 };
+                    if (!s_tts_q || xQueueSend(s_tts_q, &stop, pdMS_TO_TICKS(1000)) != pdTRUE) {
+                        ESP_LOGW(TAG, "tts stop enqueue failed, force stop");
                         bsp_audio_spk_stop();
                         s_tts_playing = false;
                     }
@@ -277,7 +282,7 @@ static void ws_event_cb(void *arg, esp_event_base_t base, int32_t id, void *even
                 "{\"type\":\"hello\",\"version\":1,\"transport\":\"websocket\","
                 "\"audio_params\":{\"format\":\"opus\",\"sample_rate\":16000,"
                 "\"channels\":1,\"frame_duration\":60}}";
-            esp_websocket_client_send_text(s_ws, hello, strlen(hello), portMAX_DELAY);
+            esp_websocket_client_send_text(s_ws, hello, strlen(hello), pdMS_TO_TICKS(5000));
             break;
         }
         case WEBSOCKET_EVENT_DATA:
@@ -290,6 +295,10 @@ static void ws_event_cb(void *arg, esp_event_base_t base, int32_t id, void *even
         case WEBSOCKET_EVENT_CLOSED:
         case WEBSOCKET_EVENT_ERROR:
             s_ws_ready = false;
+            /* 录音中断线：立即结束本轮录音。否则 mic_task 循环退不出（尤其唤醒词
+             * 自动收音模式没人松键），而 xiaozhi_task 又因 s_recording 为 true 拒绝
+             * 重连，形成"卡在正在录音动画"的死循环。*/
+            s_recording = false;
             ESP_LOGW(TAG, "websocket disconnected");
             if (s_ota_url[0] != '\0' && !s_activating) set_ui_state(XIAOZHI_STATE_CONNECTING);
             /* 立刻唤醒重连任务，别等保活 sleep 到期，缩短“断线→可用”的不可用窗口，
@@ -346,7 +355,8 @@ static void send_listen(const char *state)
     if (!s_ws) return;
     char m[96];
     snprintf(m, sizeof(m), "{\"type\":\"listen\",\"state\":\"%s\",\"mode\":\"manual\"}", state);
-    int sent = esp_websocket_client_send_text(s_ws, m, strlen(m), portMAX_DELAY);
+    /* 有界超时：连接半断时 portMAX_DELAY 会把 mic_task 永久卡死在这里 */
+    int sent = esp_websocket_client_send_text(s_ws, m, strlen(m), pdMS_TO_TICKS(2000));
     if (sent < 0) ESP_LOGW(TAG, "send listen %s failed", state);
     else ESP_LOGI(TAG, "tx listen %s bytes=%d", state, sent);
 }
@@ -381,12 +391,27 @@ static void mic_task(void *arg)
             set_ui_state(XIAOZHI_STATE_IDLE);
             continue;
         }
+        /* barge-in abort 在本任务发送（见 s_abort_pending 声明处的死锁说明） */
+        if (s_abort_pending) {
+            s_abort_pending = false;
+            esp_websocket_client_handle_t ws = s_ws;
+            if (ws) {
+                const char *abort_msg = "{\"type\":\"abort\"}";
+                esp_websocket_client_send_text(ws, abort_msg, strlen(abort_msg),
+                                               pdMS_TO_TICKS(1000));
+            }
+        }
         send_listen("start");
-        uint32_t frames = 0;
+        uint32_t frames = 0;      /* 发送成功的帧数（统计用） */
+        uint32_t total_frames = 0;/* 采到的帧数：自动收音判定必须用它——ws 断开后发送
+                                   * 全失败，若用 frames 计数，2.5s 无语音/12s 上限永不
+                                   * 触发，唤醒词模式会永远卡在"聆听中"动画 */
         uint32_t bytes = 0;
         uint32_t short_reads = 0;
+        uint32_t consec_short = 0;
         uint32_t enc_fails = 0;
         uint32_t send_fails = 0;
+        uint32_t consec_send_fails = 0;
         int peak = 0;
         uint32_t silence_frames = 0;
         uint32_t voice_frames = 0;
@@ -394,30 +419,50 @@ static void mic_task(void *arg)
         TickType_t started = xTaskGetTickCount();
         TickType_t last_log = started;
         while (s_recording) {
+            if (!s_ws_ready) {
+                ESP_LOGW(TAG, "ws lost during recording, stop");
+                break;
+            }
             int n = bsp_audio_mic_read(pcm, OPUS_ENC_SAMPLES, 100);
             if (n < OPUS_ENC_SAMPLES) {
                 short_reads++;
+                /* 麦克风持续读不到数据（I2S 异常）：自动收音模式没人松键，
+                 * 必须有兜底出口，约 5s 后放弃本轮 */
+                if (++consec_short >= 50) {
+                    ESP_LOGE(TAG, "mic read starved, abort recording");
+                    break;
+                }
                 continue;
             }
+            consec_short = 0;
+            total_frames++;
             int frame_peak = pcm_peak(pcm, OPUS_ENC_SAMPLES);
             if (frame_peak > peak) peak = frame_peak;
             if (auto_release) {
                 if (frame_peak >= AUTO_RELEASE_VOICE_PEAK) {
                     voice_frames++;
                     silence_frames = 0;
-                } else if (frames >= AUTO_RELEASE_MIN_FRAMES) {
+                } else if (total_frames >= AUTO_RELEASE_MIN_FRAMES) {
                     silence_frames++;
                 }
             }
             int len = app_opus_encode(pcm, enc, sizeof(enc));
             esp_websocket_client_handle_t ws = s_ws;
             if (len > 0 && ws) {
-                int sent = esp_websocket_client_send_bin(ws, (const char *)enc, len, portMAX_DELAY);
+                /* 有界超时：半断连接下 portMAX_DELAY 会永久阻塞，录音循环退不出、
+                 * xiaozhi_task 又因 s_recording 拒绝重连，两头互等成死锁 */
+                int sent = esp_websocket_client_send_bin(ws, (const char *)enc, len,
+                                                         pdMS_TO_TICKS(1000));
                 if (sent >= 0) {
                     frames++;
                     bytes += sent;
+                    consec_send_fails = 0;
                 } else {
                     send_fails++;
+                    if (++consec_send_fails >= 8) {
+                        ESP_LOGW(TAG, "ws send failing repeatedly, stop recording");
+                        break;
+                    }
                 }
             } else {
                 enc_fails++;
@@ -431,15 +476,16 @@ static void mic_task(void *arg)
             }
             if (auto_release &&
                 ((voice_frames > 0 && silence_frames >= AUTO_RELEASE_SILENCE_FRAMES) ||
-                 (voice_frames == 0 && frames >= AUTO_RELEASE_NO_SPEECH_FRAMES) ||
-                 frames >= AUTO_RELEASE_MAX_FRAMES)) {
+                 (voice_frames == 0 && total_frames >= AUTO_RELEASE_NO_SPEECH_FRAMES) ||
+                 total_frames >= AUTO_RELEASE_MAX_FRAMES)) {
                 ESP_LOGI(TAG, "auto release frames=%u voice=%u silence=%u peak=%d",
-                         (unsigned)frames, (unsigned)voice_frames,
+                         (unsigned)total_frames, (unsigned)voice_frames,
                          (unsigned)silence_frames, peak);
                 s_recording = false;
             }
         }
-        send_listen("stop");
+        s_recording = false;   /* break 出来的异常路径也要清标志，别挡住重连 */
+        if (s_ws_ready) send_listen("stop");
         bsp_audio_mic_stop();
         s_auto_release = false;
         uint32_t dur_ms = (uint32_t)((xTaskGetTickCount() - started) * portTICK_PERIOD_MS);
@@ -451,8 +497,17 @@ static void mic_task(void *arg)
         } else if (peak < 200) {
             ESP_LOGW(TAG, "mic peak is very low; check I2S slot/gain or microphone wiring");
         }
-        set_ui_state(XIAOZHI_STATE_THINKING);
-        s_thinking_since_ms = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
+        /* 收尾状态按实际情况走：ws 已断→CONNECTING 并催重连；一帧都没发出去→IDLE
+         * （服务器没收到音频不会回话，THINKING 只会白等 15s 超时）；正常→THINKING */
+        if (!s_ws_ready) {
+            set_ui_state(XIAOZHI_STATE_CONNECTING);
+            if (s_xiaozhi_task) xTaskNotifyGive(s_xiaozhi_task);
+        } else if (frames == 0) {
+            set_ui_state(XIAOZHI_STATE_IDLE);
+        } else {
+            set_ui_state(XIAOZHI_STATE_THINKING);
+            s_thinking_since_ms = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
+        }
     }
 }
 
@@ -550,12 +605,10 @@ static void start_recording(bool auto_release)
         ESP_LOGI(TAG, "press ignored: already recording");
         return;
     }
-    /* 仅在播放中按下才打断（barge-in） */
-    esp_websocket_client_handle_t ws = s_ws;
-    if (s_state == XIAOZHI_STATE_SPEAKING && ws) {
-        const char *abort = "{\"type\":\"abort\"}";
-        esp_websocket_client_send_text(ws, abort, strlen(abort), portMAX_DELAY);
-    }
+    /* 仅在播放中按下才打断（barge-in）。只挂标志、由 mic_task 代发：
+     * 本函数可能运行在 LVGL 任务（触屏按下），在这里直接 send 需要等 ws 锁，
+     * 而 ws 任务持锁分发 TTS 消息时又在等 LVGL 锁，两把锁反序互等即死锁。*/
+    s_abort_pending = (s_state == XIAOZHI_STATE_SPEAKING);
     s_recording = true;
     s_auto_release = auto_release;
     set_ui_state(XIAOZHI_STATE_LISTENING);
@@ -581,17 +634,20 @@ void app_xiaozhi_release(void)
 }
 
 static volatile bool s_wake_paused;   /* 节能息屏：置 true 让 wake_task 自行 release mic+模型 */
+static volatile bool s_wake_audio_busy; /* 本地音频播放：避免 WakeNet 抢占解码 CPU */
 
 bool app_xiaozhi_wake_is_allowed(void)
 {
     return s_initialized && s_ws_ready && !s_activating && !s_recording &&
-           !s_tts_playing && s_state == XIAOZHI_STATE_IDLE && !s_wake_paused;
+           !s_tts_playing && s_state == XIAOZHI_STATE_IDLE && !s_wake_paused &&
+           !s_wake_audio_busy;
 }
 
 /* 节能服务调用：息屏时停唤醒词（wake_task 下轮自行 release，零竞态），
  * 唤醒时恢复（wake_task 下轮自行 wake_runtime_init + mic_start，失败有重试）。*/
 void app_xiaozhi_wake_pause(void)  { s_wake_paused = true; }
 void app_xiaozhi_wake_resume(void) { s_wake_paused = false; }
+void app_xiaozhi_wake_set_audio_busy(bool busy) { s_wake_audio_busy = busy; }
 
 void app_xiaozhi_wake_status_snapshot(bool *initialized, bool *ws_ready,
                                       bool *activating, bool *recording,

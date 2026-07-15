@@ -7,6 +7,10 @@
 
 #define BSP_MIC_SAMPLE_RATE 16000
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 esp_err_t bsp_audio_init(void);                 // 初始化两路 I2S（默认禁用，省电）
 
 esp_err_t bsp_audio_mic_start(void);            // 使能麦克风通道
@@ -22,5 +26,9 @@ esp_err_t bsp_audio_spk_stop(void);             // 关闭功放（拉低 CTRL，
 esp_err_t bsp_audio_spk_write(const int16_t *src, int samples);
 void bsp_audio_set_volume(int level);           // 扬声器输出音量百分比，0-100
 int bsp_audio_get_volume(void);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

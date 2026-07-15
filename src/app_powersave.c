@@ -51,7 +51,10 @@ static uint32_t now_ms(void)
  * “允许”，是否休眠由这两把锁闸门控制。*/
 static esp_pm_lock_handle_t s_pm_lock_freq;   /* ESP_PM_CPU_FREQ_MAX */
 static esp_pm_lock_handle_t s_pm_lock_nols;   /* ESP_PM_NO_LIGHT_SLEEP */
+static esp_pm_lock_handle_t s_audio_lock_freq;
+static esp_pm_lock_handle_t s_audio_lock_nols;
 static bool s_pm_held;                         /* 当前是否持锁（亮屏态）*/
+static bool s_audio_pm_held;
 
 /* 开启动态调频(DFS)+ 自动 light-sleep，但用锁把节能限定在息屏窗口。需配套
  * CONFIG_PM_ENABLE + CONFIG_FREERTOS_USE_TICKLESS_IDLE(见 sdkconfig)；未开这两个
@@ -60,7 +63,7 @@ static bool s_pm_held;                         /* 当前是否持锁（亮屏态
 static void configure_pm(void)
 {
     esp_pm_config_t cfg = {
-        .max_freq_mhz = 160,        /* 与 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ 一致 */
+        .max_freq_mhz = 160,        /* 常规亮屏态保持原 160MHz 策略 */
         .min_freq_mhz = 40,         /* XTAL 频率，空闲时降到此 */
         .light_sleep_enable = true, /* 允许 light-sleep；实际由 PM 锁闸门控制 */
     };
@@ -72,7 +75,9 @@ static void configure_pm(void)
     }
     /* 创建并立即持锁：开机即亮屏态，节能默认不介入。*/
     if (esp_pm_lock_create(ESP_PM_CPU_FREQ_MAX, 0, "ps_freq", &s_pm_lock_freq) != ESP_OK ||
-        esp_pm_lock_create(ESP_PM_NO_LIGHT_SLEEP, 0, "ps_nols", &s_pm_lock_nols) != ESP_OK) {
+        esp_pm_lock_create(ESP_PM_NO_LIGHT_SLEEP, 0, "ps_nols", &s_pm_lock_nols) != ESP_OK ||
+        esp_pm_lock_create(ESP_PM_CPU_FREQ_MAX, 0, "audio_freq", &s_audio_lock_freq) != ESP_OK ||
+        esp_pm_lock_create(ESP_PM_NO_LIGHT_SLEEP, 0, "audio_nols", &s_audio_lock_nols) != ESP_OK) {
         ESP_LOGW(TAG, "esp_pm_lock_create failed; PM 节能闸门不可用");
         return;
     }
@@ -80,6 +85,37 @@ static void configure_pm(void)
     esp_pm_lock_acquire(s_pm_lock_nols);
     s_pm_held = true;
     ESP_LOGI(TAG, "pm: DFS 40-160MHz + light-sleep ready (锁定中，仅息屏放行)");
+}
+
+void app_powersave_set_audio_playback(int active)
+{
+    if (!s_state_lock || !s_audio_lock_freq || !s_audio_lock_nols) return;
+    xSemaphoreTake(s_state_lock, portMAX_DELAY);
+    if (active && !s_audio_pm_held) {
+        esp_pm_config_t cfg = {
+            .max_freq_mhz = 240,
+            .min_freq_mhz = 40,
+            .light_sleep_enable = true,
+        };
+        if (esp_pm_configure(&cfg) == ESP_OK) {
+            esp_pm_lock_acquire(s_audio_lock_freq);
+            esp_pm_lock_acquire(s_audio_lock_nols);
+            s_audio_pm_held = true;
+            ESP_LOGI(TAG, "audio performance mode: 240MHz");
+        }
+    } else if (!active && s_audio_pm_held) {
+        esp_pm_lock_release(s_audio_lock_nols);
+        esp_pm_lock_release(s_audio_lock_freq);
+        s_audio_pm_held = false;
+        esp_pm_config_t cfg = {
+            .max_freq_mhz = 160,
+            .min_freq_mhz = 40,
+            .light_sleep_enable = true,
+        };
+        esp_pm_configure(&cfg);
+        ESP_LOGI(TAG, "audio performance mode: off");
+    }
+    xSemaphoreGive(s_state_lock);
 }
 
 /* allow=true：放行节能（释放锁→DFS+light-sleep 生效），enter_low_power 调用。

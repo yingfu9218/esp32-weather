@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Static regression checks for page 13 volume settings."""
 from pathlib import Path
+import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,9 +32,16 @@ require(page_c.exists(), "ui_page13_volume.c is missing")
 page_src = page_c.read_text(encoding="utf-8")
 
 require("ui_page13_volume_create" in ui_src, "page 13 is not created by ui_init/ui_screen_get")
-require("s_screen[14]" in ui_src, "screen array does not allow page 13")
-require("page > 13" in ui_src or "page >= 14" in ui_src, "ui_screen_get does not allow page 13")
-require("s_parent[14]" in ui_src and "5" in ui_src, "page 13 parent navigation is not wired")
+screen_size = re.search(r"s_screen\[(\d+)\]", ui_src)
+require(screen_size and int(screen_size.group(1)) > 13,
+        "screen array does not allow page 13")
+page_limit = re.search(r"page\s*>\s*(\d+)", ui_src)
+require(page_limit and int(page_limit.group(1)) >= 13,
+        "ui_screen_get does not allow page 13")
+parent_init = re.search(r"s_parent\[\d+\]\s*=\s*\{([^}]+)\}", ui_src, re.S)
+parents = [int(value) for value in re.findall(r"\d+", parent_init.group(1))] if parent_init else []
+require(len(parents) > 13 and parents[13] == 5,
+        "page 13 parent navigation is not wired")
 require("lv_slider_set_range(sld, 0, 100)" in page_src, "volume slider range must be 0-100")
 require("LV_EVENT_VALUE_CHANGED" in page_src, "volume slider must update while dragging")
 require("LV_EVENT_RELEASED" in page_src, "volume slider must commit on release")
