@@ -121,7 +121,7 @@ static void rebuild_chapter_rows(void) {
     if (s_count <= 0) {
         ui_label(s_chapter_list,
                  s_status[0] ? s_status : "未读取到章节信息",
-                 12, 22, 432, &font_ui_14_500,
+                 12, 22, 432, &font_ui_16_500,
                  lv_color_hex(0xCAD5E4), LV_TEXT_ALIGN_CENTER);
         s_rebuilding_rows = false;
         return;
@@ -140,7 +140,7 @@ static void rebuild_chapter_rows(void) {
         lv_obj_remove_flag(slot->row, LV_OBJ_FLAG_SCROLLABLE);
         slot->number = ui_label(slot->row, "", 14, 4, 28, &font_ui_13_700,
                                 lv_color_hex(0x9EB3D3), LV_TEXT_ALIGN_LEFT);
-        slot->title = ui_label(slot->row, "", 52, 3, 292, &font_ui_14_500,
+        slot->title = ui_label(slot->row, "", 52, 3, 292, &font_ui_16_500,
                                C_TXT, LV_TEXT_ALIGN_LEFT);
         slot->duration = ui_label(slot->row, "", 350, 4, 58, &font_ui_12_600,
                                   lv_color_hex(0xCAD5E4), LV_TEXT_ALIGN_RIGHT);
@@ -157,7 +157,7 @@ void ui_page16_audiobook_detail_refresh(void) {
     lv_obj_clean(s_header);
     ui_audiobook_cover(s_header, s_cover, 16, 15, 29, 28, true);
     s_book_title = ui_label(s_header, s_title[0] ? s_title : "正在读取书籍信息…",
-                            62, 4, 260, &font_ui_14_500, C_TXT, LV_TEXT_ALIGN_LEFT);
+                            62, 4, 260, &font_ui_16_500, C_TXT, LV_TEXT_ALIGN_LEFT);
     char info[128];
     if (s_author[0] && s_current >= 0)
         snprintf(info, sizeof(info), "%s · 已听至第 %02d 章", s_author, s_current + 1);

@@ -118,9 +118,9 @@ lv_obj_t *ui_page17_audiobook_player_create(void) {
     lv_obj_remove_flag(s_cover_box, LV_OBJ_FLAG_SCROLLABLE);
 
     s_book_label = ui_label(s_screen, "请选择一个章节", 92, 160, 296,
-                            &font_ui_14_500, C_TXT, LV_TEXT_ALIGN_CENTER);
+                            &font_ui_16_500, C_TXT, LV_TEXT_ALIGN_CENTER);
     s_chapter_label = ui_label(s_screen, "01  尚未播放", 92, 187, 296,
-                               &font_ui_14_500, lv_color_hex(0xCAD5E4),
+                               &font_ui_16_500, lv_color_hex(0xCAD5E4),
                                LV_TEXT_ALIGN_CENTER);
     s_state_label = ui_label(s_screen, "已暂停 · 1.0x", 174, 208, 132,
                              &font_ui_11_500, lv_color_hex(0x25F4FF),

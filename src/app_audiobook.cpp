@@ -86,10 +86,6 @@ static int s_current_book = -1;
 static int s_current_chapter = -1;
 static int s_position_seconds;
 static int s_playing;
-/* 已写入 history.json 的进度，用于播放过程中节流 SD 写入。 */
-static int s_last_saved_chapter = -1;
-static int s_last_saved_position = -1;
-#define AUDIOBOOK_HISTORY_SAVE_STEP 5
 static FILE *s_audio_file;
 static long s_audio_size;
 static int s_audio_sample_rate;
@@ -313,8 +309,6 @@ static void save_history(void)
     fprintf(f, "{\"chapter_index\":%d,\"position_seconds\":%d}\n",
             chapter, position);
     fclose(f);
-    s_last_saved_chapter = chapter;
-    s_last_saved_position = position;
 }
 
 static const char *skip_json_ws(const char *p, const char *end)
@@ -868,8 +862,6 @@ static bool load_book(int index)
         s_position_seconds = saved_position;
     }
     if (s_current_chapter >= valid) s_current_chapter = -1;
-    s_last_saved_chapter = s_current_chapter;
-    s_last_saved_position = s_position_seconds;
     xSemaphoreGive(s_state_lock);
     ESP_LOGI(TAG, "loaded %d/%d chapters from %s (largest PSRAM block %u)",
              valid, count, s_books[index].directory,
@@ -1278,13 +1270,10 @@ static void audiobook_task(void *)
                 request_ui_sync(sync_player_ui);
                 save_history();
             }
-        } else if (s_current_chapter >= 0 &&
-                   (s_current_chapter != s_last_saved_chapter ||
-                    s_position_seconds - s_last_saved_position >=
-                        AUDIOBOOK_HISTORY_SAVE_STEP)) {
-            /* 播放过程中按秒数节流写盘，避免频繁写 SD 卡。 */
-            save_history();
         }
+        /* 播放过程中不再周期性写 SD：一次 fopen/fwrite/fclose(含 FAT 目录项
+         * 刷新)会阻塞解码几十毫秒，顶穿功放 DMA 缓冲导致周期性卡顿。进度改为
+         * 只在暂停/切章/seek/播完/切换书籍时保存(见对应调用点)。 */
     }
 }
 

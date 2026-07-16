@@ -112,7 +112,7 @@ static int text_width(const char *text, const lv_font_t *font) {
 
 static int add_message(lv_obj_t *parent, const xiaozhi_message_t *msg, int y) {
     bool is_user = msg->role == XIAOZHI_MSG_USER;
-    const lv_font_t *font = &font_ui_14_500;
+    const lv_font_t *font = &font_ui_16_500;
     const char *text = msg->text[0] ? msg->text : " ";
     const char *time = msg->time[0] ? msg->time : "--:--";
     int max_w = is_user ? USER_BUBBLE_MAX_W : ASSISTANT_BUBBLE_MAX_W;
@@ -121,7 +121,8 @@ static int add_message(lv_obj_t *parent, const xiaozhi_message_t *msg, int y) {
     int bubble_w = clamp_int(text_w + 26, min_w, max_w);
     int label_w = bubble_w - 26;
     int label_h = text_height(text, font, label_w);
-    int bubble_h = clamp_int(label_h + 28, 44, 110);
+    /* 上限随 16px 字放宽：110 只够 4 行 14px；124 可容 5 行 16px（5×19+28） */
+    int bubble_h = clamp_int(label_h + 28, 44, 124);
     int bubble_x = is_user ? USER_BUBBLE_RIGHT - bubble_w : ASSISTANT_BUBBLE_X;
     int avatar_x = is_user ? USER_AVATAR_X : ROBOT_AVATAR_X;
     int avatar_w = is_user ? USER_AVATAR_W : ROBOT_AVATAR_W;

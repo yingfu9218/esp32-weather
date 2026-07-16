@@ -124,10 +124,10 @@ lv_obj_t *ui_page7_wifi_pw_create(void) {
     ui_img_size(s, &icon_back, 18, 14, 36, 40);
     ui_label(s, "连接到 WiFi", 176, 24, 140, &font_ui_20_800, C_TXT, LV_TEXT_ALIGN_CENTER);
     ui_img_size(s, &icon_wifi_big, 66, 72, 74, 67);
-    /* SSID is dynamic; use the full-GB2312 font_ui_14_500 (same as the WiFi
+    /* SSID is dynamic; use the full-GB2312 font_ui_16_500 (same as the WiFi
        list) so Chinese network names render instead of tofu boxes. */
-    l_ssid = ui_label(s, "", 157, 86, 160, &font_ui_14_500, C_TXT, LV_TEXT_ALIGN_LEFT);
-    l_enc = ui_label(s, "", 157, 115, 120, &font_ui_14_500, C_TXT2, LV_TEXT_ALIGN_LEFT);
+    l_ssid = ui_label(s, "", 157, 86, 160, &font_ui_16_500, C_TXT, LV_TEXT_ALIGN_LEFT);
+    l_enc = ui_label(s, "", 157, 115, 120, &font_ui_16_500, C_TXT2, LV_TEXT_ALIGN_LEFT);
     ui_label(s, "密码", 26, 148, 60, &font_ui_13_500, C_TXT, LV_TEXT_ALIGN_LEFT);
     ta_pw = lv_textarea_create(s);
     lv_obj_set_pos(ta_pw, 30, 166);

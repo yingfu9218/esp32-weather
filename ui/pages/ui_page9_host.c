@@ -79,8 +79,8 @@ lv_obj_t *ui_page9_host_create(void) {
     l_disk = ui_label(s, "", 280, 146, 48, &font_ui_16_600, C_TXT, LV_TEXT_ALIGN_CENTER);
     l_disks = ui_label(s, "", 270, 212, 68, &font_ui_13_500, C_TXT, LV_TEXT_ALIGN_CENTER);
     ui_label(s, "网络", 352, 78, 50, &font_ui_15_500, C_TXT, LV_TEXT_ALIGN_CENTER);
-    l_up = ui_label(s, "", 344, 126, 95, &font_ui_14_500, C_TXT, LV_TEXT_ALIGN_LEFT);
-    l_down = ui_label(s, "", 344, 184, 95, &font_ui_14_500, C_TXT, LV_TEXT_ALIGN_LEFT);
+    l_up = ui_label(s, "", 344, 126, 95, &font_ui_16_500, C_TXT, LV_TEXT_ALIGN_LEFT);
+    l_down = ui_label(s, "", 344, 184, 95, &font_ui_16_500, C_TXT, LV_TEXT_ALIGN_LEFT);
     l_uptime = ui_label(s, "", 146, 284, 220, &font_ui_16_500, C_TXT, LV_TEXT_ALIGN_CENTER);
     ui_hotzone(s, 18, 14, 36, 40, ui_back_cb, (void *)(intptr_t)9);
     ui_hotzone(s, 434, 10, 40, 40, host_refresh_cb, NULL);

@@ -117,7 +117,7 @@ lv_obj_t *ui_page4_claude_create(void) {
     b_daily = bar(s, 32, 154, 188, 11);
     l_dpct = ui_label(s, "", 228, 154, 50, &font_ui_12_500, C_TXT3, LV_TEXT_ALIGN_LEFT);
     ui_panel(s, 32, 183, 240, 1, 0, C_BORDER, C_BORDER, 0);
-    l_mname = ui_label(s, "", 32, 212, 240, &font_ui_14_500, C_TXT, LV_TEXT_ALIGN_LEFT);
+    l_mname = ui_label(s, "", 32, 212, 240, &font_ui_16_500, C_TXT, LV_TEXT_ALIGN_LEFT);
     l_mcost = ui_label(s, "", 32, 244, 240, &font_ui_20_700, C_TXT, LV_TEXT_ALIGN_LEFT);
     b_model = bar(s, 32, 280, 188, 11);
     l_mpct = ui_label(s, "", 228, 280, 50, &font_ui_12_500, C_TXT3, LV_TEXT_ALIGN_LEFT);

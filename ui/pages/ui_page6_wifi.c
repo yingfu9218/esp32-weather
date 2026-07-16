@@ -33,7 +33,8 @@ static void build_ap_rows(wifi_settings_t *d) {
         lv_obj_add_event_cb(row, row_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
 
         ui_img_size(row, &icon_wifi_small, 15, 3, 22, 22);
-        ui_label(row, d->list[i].ssid, 56, 7, 290, &font_ui_14_500, C_TXT, LV_TEXT_ALIGN_LEFT);
+        /* 16px 字行高约 19，在 27px 行内 y=4 才垂直居中（14px 时是 y=7） */
+        ui_label(row, d->list[i].ssid, 56, 4, 290, &font_ui_16_500, C_TXT, LV_TEXT_ALIGN_LEFT);
         if (d->list[i].locked) ui_img_size(row, &icon_lock, 362, 4, 18, 18);
         if (d->list[i].signal > 0) ui_img_size(row, &icon_signal, 398, 3, 26, 24);
     }
@@ -70,9 +71,9 @@ lv_obj_t *ui_page6_wifi_create(void) {
     ui_label(s, "WiFi 设置", 190, 24, 120, &font_ui_20_800, C_TXT, LV_TEXT_ALIGN_CENTER);
     ui_label(s, "已连接", 32, 70, 60, &font_ui_11_500, C_TXT2, LV_TEXT_ALIGN_LEFT);
     ui_img_size(s, &icon_wifi_connected, 33, 82, 38, 38);
-    /* SSID is dynamic; font_ui_14_500 carries the full GB2312 set so Chinese
+    /* SSID is dynamic; font_ui_16_500 carries the full GB2312 set so Chinese
        network names render. Unified across list rows, here, and page 7. */
-    l_cssid = ui_label(s, "", 82, 89, 150, &font_ui_14_500, C_TXT, LV_TEXT_ALIGN_LEFT);
+    l_cssid = ui_label(s, "", 82, 89, 150, &font_ui_16_500, C_TXT, LV_TEXT_ALIGN_LEFT);
     l_cip = ui_label(s, "", 82, 110, 150, &font_ui_13_500, C_TXT3, LV_TEXT_ALIGN_LEFT);
     i_clock = ui_img_size(s, &icon_lock, 390, 90, 20, 20);
     i_csignal = ui_img_size(s, &icon_signal, 426, 88, 28, 28);

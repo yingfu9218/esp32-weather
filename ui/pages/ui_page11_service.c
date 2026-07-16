@@ -146,7 +146,7 @@ lv_obj_t *ui_page11_service_create(void)
     ui_label(s, "保存", 74, 209, 366, &font_ui_16_700, C_TXT, LV_TEXT_ALIGN_CENTER);
     ui_hotzone(s, 74, 200, 366, 36, save_cb, NULL);
     l_address = ui_label(s, "访问地址：http://ip:8080", 26, 246, 420, &font_ui_13_500, C_TXT2, LV_TEXT_ALIGN_CENTER);
-    l_status = ui_label(s, "", 26, 176, 420, &font_ui_14_500, C_TXT2, LV_TEXT_ALIGN_CENTER);
+    l_status = ui_label(s, "", 26, 176, 420, &font_ui_16_500, C_TXT2, LV_TEXT_ALIGN_CENTER);
     ui_hotzone(s, 18, 14, 36, 40, ui_back_cb, (void *)(intptr_t)11);
 
     kb = lv_buttonmatrix_create(s);

@@ -32,7 +32,7 @@ static void create_row(int index) {
                              lv_color_hex(index == 0 ? 0x25F4FF : 0x2D6EA0), 1);
     lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
     ui_audiobook_cover(row, book->cover_path, 12, 6, 29, 28, index == 0);
-    ui_label(row, book->title, 56, 2, 310, &font_ui_14_500,
+    ui_label(row, book->title, 56, 2, 310, &font_ui_16_500,
              C_TXT, LV_TEXT_ALIGN_LEFT);
     char info[128];
     if (book->author[0])

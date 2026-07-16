@@ -84,7 +84,11 @@ esp_err_t bsp_audio_init(void)
      * auto_clear=true：欠载(队列空/网络抖动)时 DMA 自动补零而非重放上一段残留缓冲，
      *   消除播放中途的"嗡嗡/拉链"杂音。
      * 8×512 在 44.1kHz 下约 93ms、24kHz 下约 171ms，可覆盖 SD 卡簇切换、
-     * LVGL 刷新和任务调度抖动，避免 DMA 短暂断粮。 */
+     * LVGL 刷新和任务调度抖动，避免 DMA 短暂断粮。
+     * 不要加大：缓冲占内部 RAM(8×512×2=8KB)，曾试过 1024 帧(+8KB)，直接把
+     * sdmmc 读中转缓冲和 websocket 任务栈(均须内部 RAM)挤到分配失败——
+     * SD 卡读不出 bookinfo、小智永远"连接中"。音频卡顿应通过消除解码路径
+     * 上的阻塞(如播放中写 SD)解决，而非加大 DMA。 */
     i2s_chan_config_t txc = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_1, I2S_ROLE_MASTER);
     txc.dma_desc_num = 8;
     txc.dma_frame_num = 512;

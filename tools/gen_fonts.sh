@@ -41,11 +41,11 @@ CJK_FULL="$(printf '%s\n' "$GLYPHS_OUT" | sed -n '3p')"
 # Fonts that must render arbitrary dynamic Chinese get the full GB2312 set;
 # every other font keeps the curated subset to stay small. Match against the
 # "size_weight" font name.
-#   font_ui_11_500 - Xiaozhi chat bubbles (both roles, dynamic speech-to-text)
-#   font_ui_14_500 - WiFi SSID names (list + connected + password page title)
-FULL_CJK_FONTS="font_ui_11_500 font_ui_14_500"
+#   font_ui_11_500 - Xiaozhi chat timestamps + audiobook meta (dynamic text)
+#   font_ui_16_500 - Xiaozhi chat bubbles, WiFi SSID names, audiobook titles/chapters
+FULL_CJK_FONTS="font_ui_11_500 font_ui_16_500"
 
-PAIRS="11:500:500 12:500:500 12:600:500 13:500:500 13:700:700 14:500:500 14:600:500 14:700:700 15:500:500 16:500:500 16:600:500 16:700:700 17:700:700 18:600:500 18:700:700 18:800:900 20:600:500 20:700:700 20:800:900 26:600:500 26:700:700 36:800:900 52:800:900"
+PAIRS="11:500:500 12:500:500 12:600:500 13:500:500 13:700:700 14:600:500 14:700:700 15:500:500 16:500:500 16:600:500 16:700:700 17:700:700 18:600:500 18:700:700 18:800:900 20:600:500 20:700:700 20:800:900 26:600:500 26:700:700 36:800:900 52:800:900"
 
 HDR="$ROOT/ui/ui_fonts.h"
 {
@@ -69,4 +69,4 @@ for pair in $PAIRS; do
 done
 
 echo "#endif" >> "$HDR"
-echo "Generated 23 fonts and ui/ui_fonts.h"
+echo "Generated 22 fonts and ui/ui_fonts.h"

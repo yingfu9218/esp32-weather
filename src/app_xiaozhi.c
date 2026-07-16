@@ -53,6 +53,8 @@ static volatile bool s_abort_pending; /* 播放中按下(barge-in)：由 mic_tas
 
 static xiaozhi_state_t s_state = XIAOZHI_STATE_IDLE;
 static volatile uint32_t s_thinking_since_ms;  /* 进 THINKING 的时间戳，用于超时自愈 */
+static volatile bool s_mic_running;            /* mic_task 是否真的在录音会话中：区分“真在录”与“s_recording 悬挂为真” */
+static volatile uint32_t s_mic_heartbeat_ms;   /* mic_task 录音循环心跳，供看门狗判定卡死 */
 
 static void start_recording(bool auto_release);
 
@@ -219,7 +221,10 @@ static void handle_text_json(const char *data, int len)
                         bsp_audio_spk_stop();
                         s_tts_playing = false;
                     }
-                    set_ui_state(XIAOZHI_STATE_IDLE);
+                    /* 不要覆盖正在进行的录音：打断播放(barge-in)时用户已按下开始新一轮，
+                     * 此处若无条件设 IDLE 会把刚点亮的“聆听中”动画盖回“按住说话”，
+                     * 造成“在录音却显示待机”的错觉。仅在没有录音时才回 IDLE。*/
+                    if (!s_recording) set_ui_state(XIAOZHI_STATE_IDLE);
                 }
             }
         }
@@ -376,6 +381,7 @@ static int pcm_peak(const int16_t *pcm, int samples)
 #define AUTO_RELEASE_SILENCE_FRAMES   18   /* about 1.1s */
 #define AUTO_RELEASE_NO_SPEECH_FRAMES 42   /* about 2.5s */
 #define AUTO_RELEASE_MAX_FRAMES       200  /* about 12s */
+#define MANUAL_MAX_FRAMES             500  /* 手动长按硬上限约 30s：漏松键时兜底，防无限录音卡死 s_recording */
 
 static void mic_task(void *arg)
 {
@@ -388,9 +394,14 @@ static void mic_task(void *arg)
         if (mic_err != ESP_OK) {
             ESP_LOGE(TAG, "mic start failed: %s", esp_err_to_name(mic_err));
             s_recording = false;
+            s_mic_running = false;
             set_ui_state(XIAOZHI_STATE_IDLE);
             continue;
         }
+        /* 进入真正的录音会话：置 running + 心跳。start_recording 的自愈与看门狗
+         * 靠这两个量区分“s_recording 悬挂为真但 mic 已 park”与“真在录音”。*/
+        s_mic_running = true;
+        s_mic_heartbeat_ms = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
         /* barge-in abort 在本任务发送（见 s_abort_pending 声明处的死锁说明） */
         if (s_abort_pending) {
             s_abort_pending = false;
@@ -419,6 +430,7 @@ static void mic_task(void *arg)
         TickType_t started = xTaskGetTickCount();
         TickType_t last_log = started;
         while (s_recording) {
+            s_mic_heartbeat_ms = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
             if (!s_ws_ready) {
                 ESP_LOGW(TAG, "ws lost during recording, stop");
                 break;
@@ -483,6 +495,12 @@ static void mic_task(void *arg)
                          (unsigned)silence_frames, peak);
                 s_recording = false;
             }
+            /* 手动模式硬上限：漏松键（触屏 RELEASE/PRESS_LOST 丢事件、打断时屏幕重建）
+             * 时不再无限录音，否则 s_recording 永卡 true、之后所有按键被静默吞掉。*/
+            if (!auto_release && total_frames >= MANUAL_MAX_FRAMES) {
+                ESP_LOGW(TAG, "manual recording hit %us cap, force stop", MANUAL_MAX_FRAMES * 60 / 1000);
+                s_recording = false;
+            }
         }
         s_recording = false;   /* break 出来的异常路径也要清标志，别挡住重连 */
         if (s_ws_ready) send_listen("stop");
@@ -508,6 +526,7 @@ static void mic_task(void *arg)
             set_ui_state(XIAOZHI_STATE_THINKING);
             s_thinking_since_ms = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
         }
+        s_mic_running = false;   /* 会话结束、即将回到 park：清 running 让下次按键能正常/自愈 */
     }
 }
 
@@ -545,6 +564,16 @@ static void xiaozhi_task(void *arg)
                 s_ws_ready = false;
                 set_ui_state(XIAOZHI_STATE_CONNECTING);
                 if (!s_recording) ws_connect();
+            }
+            /* 录音看门狗：s_recording 悬挂为真但 mic 心跳停摆（mic_task 被 send/LVGL 锁
+             * 卡住等异常，手动时长上限管不到的路径）超 35s 强制复位，确保按键不会被
+             * “已在录音”永久静默吞掉。正常录音每 60ms 更新心跳，绝不会误触发。*/
+            if (s_recording && s_mic_heartbeat_ms &&
+                (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS) - s_mic_heartbeat_ms > 35000) {
+                ESP_LOGW(TAG, "recording watchdog: mic stalled, force reset s_recording");
+                s_recording = false;
+                s_auto_release = false;
+                if (s_state == XIAOZHI_STATE_LISTENING) set_ui_state(XIAOZHI_STATE_IDLE);
             }
             ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(3000));
             continue;
@@ -602,8 +631,15 @@ static void start_recording(bool auto_release)
         return;
     }
     if (s_recording) {
-        ESP_LOGI(TAG, "press ignored: already recording");
-        return;
+        if (s_mic_running) {
+            ESP_LOGI(TAG, "press ignored: already recording");
+            return;
+        }
+        /* s_recording 悬挂为真但 mic_task 已回到 park（未在录音）：上一轮因竞态/
+         * 漏清标志留下的“僵尸录音态”。自愈清除并继续开始新录音，避免此后每次
+         * 按键都被上面的 already-recording 静默吞掉、彻底录不了音。*/
+        ESP_LOGW(TAG, "stale recording flag with mic parked, self-heal and restart");
+        s_recording = false;
     }
     /* 仅在播放中按下才打断（barge-in）。只挂标志、由 mic_task 代发：
      * 本函数可能运行在 LVGL 任务（触屏按下），在这里直接 send 需要等 ws 锁，

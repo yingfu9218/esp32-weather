@@ -21,8 +21,11 @@
  * WiFi 收发缓冲（避免丢包/局域网连不上）；代价是每帧多几次 flush，影响很小。
  * 10 行：开 PM_ENABLE 后约 5-10KB PM/sleep 代码被强制进 IRAM（S3 上不可关，见
  * esp_pm Kconfig 的 PM_SLEEP_FUNC_IN_IRAM），挤占内部堆导致 websocket 任务栈
- * (4096) 无连续内部块、ws 永远连不上。从 20→10 还回 ~9.6KB 内部 RAM 补偿。*/
-#define LVGL_BUF_LINES 10
+ * (4096) 无连续内部块、ws 永远连不上。从 20→10 还回 ~9.6KB 内部 RAM 补偿。
+ * 6 行：有声书功能后（SDMMC 挂载 + 解码任务）稳态最大连续内部块仅 ~3KB，
+ * websocket 栈依旧建不起来、sdmmc 读 PSRAM 目标缓冲所需的内部中转也会失败；
+ * 10→6 再还 3.8KB。实测 6 行下 UI 刷新无可感知差异。*/
+#define LVGL_BUF_LINES 6
 #define LVGL_TASK_DELAY_MS 5
 #define LVGL_SUSPEND_DELAY_MS 200  /* 息屏时 LVGL 轮询间隔：仍周期跑 lv_timer_handler 排空 timer（不堆积→不触发看门狗），但把 CPU 唤醒从 200Hz 降到 5Hz 省电 */
 #define LVGL_TASK_STACK 16384
