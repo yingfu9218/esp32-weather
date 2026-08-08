@@ -10,6 +10,7 @@
 #include "esp_lcd_panel_io.h"
 #include "esp_lcd_panel_ops.h"
 #include "esp_log.h"
+#include "esp_task_wdt.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -126,7 +127,18 @@ static uint32_t lvgl_tick_get_ms(void)
 static void lvgl_task(void *arg)
 {
     (void)arg;
+    /* 订阅任务看门狗：本任务是整个 UI 的单点——它持着 lvgl_port_lock() 调
+     * lv_timer_handler()，一旦在里面卡死（LVGL 断言、死循环、等不到的锁），递归
+     * 互斥锁永不释放，14 个调 lvgl_port_lock 的模块全部连锁堵死：屏幕不再刷新、
+     * powersave 的 exit_low_power 跑不到导致面板保持关闭、按键也拿不到锁，
+     * 表现就是"黑屏且完全无响应"。配合 CONFIG_ESP_TASK_WDT_PANIC=y，卡死超过
+     * CONFIG_ESP_TASK_WDT_TIMEOUT_S 会 panic 重启，至少能自行恢复。
+     * 正常一轮最长 33ms，息屏空转 200ms，离 5s 超时有两个数量级余量。*/
+    bool wdt_ok = (esp_task_wdt_add(NULL) == ESP_OK);
+    if (!wdt_ok) ESP_LOGW(TAG, "task WDT subscribe failed; LVGL 卡死将无法自动恢复");
+
     while (1) {
+        if (wdt_ok) esp_task_wdt_reset();
         lvgl_port_lock();
         uint32_t delay = lv_timer_handler();
         bool suspended = s_suspended;

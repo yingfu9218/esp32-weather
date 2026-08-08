@@ -55,6 +55,14 @@ static xiaozhi_state_t s_state = XIAOZHI_STATE_IDLE;
 static volatile uint32_t s_thinking_since_ms;  /* 进 THINKING 的时间戳，用于超时自愈 */
 static volatile bool s_mic_running;            /* mic_task 是否真的在录音会话中：区分“真在录”与“s_recording 悬挂为真” */
 static volatile uint32_t s_mic_heartbeat_ms;   /* mic_task 录音循环心跳，供看门狗判定卡死 */
+static uint32_t s_ws_text_events;
+static uint32_t s_ui_message_updates;
+
+typedef struct {
+    xiaozhi_message_role_t role;
+    char text[XIAOZHI_MESSAGE_TEXT_MAX];
+    char time[XIAOZHI_MESSAGE_TIME_MAX];
+} xiaozhi_ui_message_t;
 
 static void start_recording(bool auto_release);
 
@@ -161,13 +169,58 @@ static esp_err_t ota_check(void)
     return s_ws_url[0] ? ESP_OK : ESP_FAIL;
 }
 
-static void ui_append(xiaozhi_message_role_t role, const char *text)
+static void ui_message_async_cb(void *arg)
 {
-    char hhmm[8] = "";
-    app_time_now_hhmm(hhmm, sizeof(hhmm));
+    xiaozhi_ui_message_t *message = arg;
+    if (!message) return;
+
+    ui_xiaozhi_append_message(message->role, message->text, message->time);
+    heap_caps_free(message);
+
+    s_ui_message_updates++;
+    if (s_ui_message_updates == 1 || (s_ui_message_updates % 8) == 0) {
+        /* LVGL 现在跑在自己的独占堆上（ui/lv_port_mem.c 的 UI_POOL_BYTES，池从
+         * PSRAM 取一整块后用 multi_heap 自建堆），所以这几个数是这块池的水位，
+         * 不是整个 PSRAM 堆的：used 逼近 100%% 说明 UI_POOL_BYTES 给小了（届时
+         * 串口还会出现 "pool exhausted"），frag 一路走高说明还有分配模式在制造
+         * 碎片。改本次优化之前 lv_mem_monitor_core 是空实现，这几个数恒为 0。*/
+        lv_mem_monitor_t mon = {0};
+        lv_mem_monitor(&mon);
+        ESP_LOGI(TAG,
+                 "chat ui updates=%u messages_max=%d lvgl_pool_free=%u largest=%u "
+                 "used=%u%% frag=%u%% lvgl_stack_hwm=%u",
+                 (unsigned)s_ui_message_updates, XIAOZHI_MESSAGE_MAX,
+                 (unsigned)mon.free_size, (unsigned)mon.free_biggest_size,
+                 (unsigned)mon.used_pct, (unsigned)mon.frag_pct,
+                 (unsigned)uxTaskGetStackHighWaterMark(NULL));
+    }
+}
+
+/* WebSocket 回调栈只有 4KB，只复制消息并投递；气泡创建/删除统一在 LVGL
+ * 任务执行，避免长对话时在网络任务里做全量 UI 重绘。 */
+static bool ui_append_async(xiaozhi_message_role_t role, const char *text)
+{
+    xiaozhi_ui_message_t *message = heap_caps_calloc(
+        1, sizeof(*message), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!message) {
+        ESP_LOGE(TAG, "chat ui event alloc failed len=%u", (unsigned)strlen(text ? text : ""));
+        log_heap("chat ui event alloc failed");
+        return false;
+    }
+
+    message->role = role;
+    lv_strlcpy(message->text, text ? text : "", sizeof(message->text));
+    app_time_now_hhmm(message->time, sizeof(message->time));
+
     lvgl_port_lock();
-    ui_xiaozhi_append_message(role, text, hhmm);
+    lv_result_t result = lv_async_call(ui_message_async_cb, message);
     lvgl_port_unlock();
+    if (result != LV_RESULT_OK) {
+        heap_caps_free(message);
+        ESP_LOGE(TAG, "schedule chat ui update failed");
+        return false;
+    }
+    return true;
 }
 
 static const char *json_str(const cJSON *obj, const char *key)
@@ -182,7 +235,14 @@ static void handle_text_json(const char *data, int len)
     if (!root) return;
     const cJSON *type = cJSON_GetObjectItem(root, "type");
     if (cJSON_IsString(type)) {
+        s_ws_text_events++;
         ESP_LOGI(TAG, "rx text type=%s state=%s len=%d", type->valuestring, json_str(root, "state"), len);
+        if (s_ws_text_events == 1 || (s_ws_text_events % 16) == 0) {
+            ESP_LOGI(TAG, "ws text events=%u stack_hwm=%u",
+                     (unsigned)s_ws_text_events,
+                     (unsigned)uxTaskGetStackHighWaterMark(NULL));
+            log_heap("websocket text diagnostics");
+        }
         if (strcmp(type->valuestring, "hello") == 0) {
             const cJSON *ap = cJSON_GetObjectItem(root, "audio_params");
             const cJSON *sr = ap ? cJSON_GetObjectItem(ap, "sample_rate") : NULL;
@@ -200,7 +260,7 @@ static void handle_text_json(const char *data, int len)
             }
         } else if (strcmp(type->valuestring, "stt") == 0) {
             const cJSON *t = cJSON_GetObjectItem(root, "text");
-            if (cJSON_IsString(t)) ui_append(XIAOZHI_MSG_USER, t->valuestring);
+            if (cJSON_IsString(t)) ui_append_async(XIAOZHI_MSG_USER, t->valuestring);
         } else if (strcmp(type->valuestring, "tts") == 0) {
             const cJSON *st = cJSON_GetObjectItem(root, "state");
             const cJSON *t = cJSON_GetObjectItem(root, "text");
@@ -210,7 +270,7 @@ static void handle_text_json(const char *data, int len)
                     bsp_audio_spk_start(s_spk_rate);
                     set_ui_state(XIAOZHI_STATE_SPEAKING);
                 } else if (strcmp(st->valuestring, "sentence_start") == 0 && cJSON_IsString(t)) {
-                    ui_append(XIAOZHI_MSG_ASSISTANT, t->valuestring);
+                    ui_append_async(XIAOZHI_MSG_ASSISTANT, t->valuestring);
                 } else if (strcmp(st->valuestring, "stop") == 0) {
                     /* 把停止信号排入队列，确保 tts_task 播完所有帧后再关功放，避免末尾杂音。
                      * 队列 16 深、每帧 60ms，1s 内必能腾出槽位；若仍失败必须直接兜底关闭，
@@ -677,6 +737,13 @@ bool app_xiaozhi_wake_is_allowed(void)
     return s_initialized && s_ws_ready && !s_activating && !s_recording &&
            !s_tts_playing && s_state == XIAOZHI_STATE_IDLE && !s_wake_paused &&
            !s_wake_audio_busy;
+}
+
+/* 节能息屏或长时间本地音频播放时才释放模型；普通一轮录音/TTS 期间只暂停
+ * 麦克风，避免每轮聊天反复 create/destroy WakeNet 导致堆碎片。 */
+bool app_xiaozhi_wake_runtime_should_release(void)
+{
+    return s_wake_paused || s_wake_audio_busy;
 }
 
 /* 节能服务调用：息屏时停唤醒词（wake_task 下轮自行 release，零竞态），

@@ -142,7 +142,7 @@ typedef enum {
     XIAOZHI_STATE_SPEAKING,
 } xiaozhi_state_t;
 
-#define XIAOZHI_MESSAGE_MAX 16
+#define XIAOZHI_MESSAGE_MAX 8
 #define XIAOZHI_MESSAGE_TEXT_MAX 256
 #define XIAOZHI_MESSAGE_TIME_MAX 8
 

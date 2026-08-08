@@ -40,8 +40,8 @@
  * - LV_STDLIB_RTTHREAD:    RT-Thread implementation
  * - LV_STDLIB_CUSTOM:      Implement the functions externally
  */
-/* 自定义内存分配：固件上把 LVGL 对象分配导向 PSRAM（见 ui/lv_port_mem.c），
- * 释放稀缺的内部 DRAM，避免 WiFi/websocket 因内部堆耗尽而失败。*/
+/* 分配走 ui/lv_port_mem.c：模拟器上是 libc malloc，固件上是 LVGL 独占的
+ * multi_heap 私有池（详见该文件顶部注释）。*/
 #define LV_USE_STDLIB_MALLOC    LV_STDLIB_CUSTOM
 
 /** Possible values
@@ -381,7 +381,10 @@
 
     /** - 1: Print log with 'printf';
      *  - 0: User needs to register a callback with `lv_log_register_print_cb()`. */
-    #define LV_LOG_PRINTF 0
+    /* 必须为 1（或注册 print_cb），否则 LVGL 的日志全部丢弃——包括断言失败前打印的
+     * 那条 "Out of memory" / 文件行号，排查时串口上什么线索都不会留下。
+     * LV_LOG_LEVEL 为 WARN，稳态下几乎不产生输出，不必担心刷屏。*/
+    #define LV_LOG_PRINTF 1
 
     /** Set callback to print logs.
      *  E.g `my_print`. The prototype should be `void my_print(lv_log_level_t level, const char * buf)`.
@@ -421,8 +424,17 @@
 #define LV_USE_ASSERT_OBJ           0   /**< Check the object's type and existence (e.g. not deleted). (Slow) */
 
 /** Add a custom handler when assert happens e.g. to restart MCU. */
-#define LV_ASSERT_HANDLER_INCLUDE <stdint.h>
-#define LV_ASSERT_HANDLER while(1);     /**< Halt by default */
+/* 绝不能用默认的 while(1)。断言失败点几乎都在 lv_timer_handler() 内部，而
+ * lvgl_task 是持着 lvgl_port_lock() 的递归互斥锁调用它的（见 src/lvgl_port.c）：
+ * 就地死循环 = 锁永不释放 = 全部 14 个调 lvgl_port_lock 的模块连锁堵死。表现为
+ * 屏幕不刷新、powersave 的 exit_low_power 再也跑不到、面板保持关闭、按键无反应，
+ * 且任务看门狗只打印不重启（见 sdkconfig 的 ESP_TASK_WDT_PANIC），永远醒不过来。
+ *
+ * 改成 abort()：走 ESP-IDF panic handler 打印 backtrace，再按
+ * CONFIG_ESP_SYSTEM_PANIC_PRINT_REBOOT 重启。故障从"永久变砖"降级为"重启一次"，
+ * 而且串口上留下能定位的现场。*/
+#define LV_ASSERT_HANDLER_INCLUDE <stdlib.h>
+#define LV_ASSERT_HANDLER abort();
 
 /*-------------
  * Debug

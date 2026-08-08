@@ -65,7 +65,11 @@ static void apply_screen(int on)
     if (s_lock) xSemaphoreGive(s_lock);
 
     if (screen_on) {
-        bsp_backlight_set(level);
+        /* 亮屏走 150ms 渐亮而非瞬时满占空比：息屏唤醒瞬间面板上电、WiFi 退省电
+         * 已在拉电流，背光阶跃叠上去在电池内阻大时可能把电压拉穿 brownout 阈值
+         * （表现为按键唤醒偶发重启）。渐亮摊平这一级阶跃；page8 滑块调光仍走
+         * bsp_backlight_set 瞬时路径，手感不变。*/
+        bsp_backlight_ramp(level, 150);
     } else {
         bsp_backlight_off();
     }

@@ -16,12 +16,36 @@
 #include "model_path.h"
 
 static const char *TAG = "xiaozhi_wake";
-#define WAKE_TASK_STACK_BYTES 4096
+/* esp-sr 官方 wakenet 示例给检测任务的是 8KB 栈；从前这里只有 4KB，而每次
+ * 按键唤醒都在本栈上跑 wn->create() 重建模型 + detect() 推理，深度随路径波动。
+ * sdkconfig 开着 CHECK_STACKOVERFLOW_CANARY，溢出即 "stack overflow in task
+ * xz_wake" → panic 重启——正是"息屏后按键唤醒偶发重启"的形态之一。
+ * 不直接抬到 8KB：栈必须留在内部 DRAM（esp_srmodel_init 走 flash 读，PSRAM 栈
+ * 会在 cache 关闭窗口炸），而内部 RAM 紧张到多占 4KB 可能挤掉 websocket 任务
+ * （见 late-init/internal-ram 教训）。6KB = +2KB 余量；开机日志
+ * "wake task stack high-water" 若仍低于 1KB 再继续上调。*/
+#define WAKE_TASK_STACK_BYTES 6144
 
 static TaskHandle_t s_wake_task;
 static StaticTask_t s_wake_tcb;
 static DRAM_ATTR __attribute__((aligned(16))) StackType_t s_wake_stack[WAKE_TASK_STACK_BYTES];
 static bool s_initialized;
+
+/* 模型分区索引，只建一次、永不释放。
+ *
+ * 从前每次 wake_runtime_init() 都调 esp_srmodel_init()，而 esp_srmodel_deinit()
+ * 一次都没调过——它是要配对释放的（见 model_path.h）。息屏时 wake_runtime_release()
+ * 把模型放掉、按键唤醒时又重新 init，于是每做一轮"息屏→唤醒"就漏一份列表。
+ * 这正是"用久了、唤醒几次之后才偶发重启"的形态：漏到分不出内存时，某个分配失败
+ * 或栈溢出把系统打崩。
+ *
+ * 顺带省掉每次唤醒重新扫描 flash 分区的开销——那正发生在唤醒瞬间，和背光、面板、
+ * WiFi 退省电挤在一起拉电流。
+ *
+ * 不释放是有意的：esp_srmodel_filter 返回的 model_name 字符串归这个列表所有，
+ * wn->create() 之后是否还引用它并无契约保证，释放了就是悬空指针。列表本身只有
+ * 一份、几百字节，常驻代价远小于泄漏。*/
+static srmodel_list_t *s_models;
 
 typedef struct {
     const esp_wn_iface_t *wn;
@@ -41,16 +65,21 @@ static void log_heap(const char *where)
              (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
 }
 
-static void wake_runtime_release(wake_runtime_t *rt)
+static void wake_runtime_stop_mic(wake_runtime_t *rt)
 {
     if (rt->mic_on) {
         bsp_audio_mic_stop();
         rt->mic_on = false;
     }
+}
+
+static void wake_runtime_release(wake_runtime_t *rt)
+{
+    wake_runtime_stop_mic(rt);
     if (rt->wn && rt->data) {
         rt->wn->destroy(rt->data);
     }
-    free(rt->pcm);
+    heap_caps_free(rt->pcm);
     rt->wn = NULL;
     rt->data = NULL;
     rt->pcm = NULL;
@@ -62,13 +91,15 @@ static bool wake_runtime_init(wake_runtime_t *rt)
 {
     if (rt->data && rt->pcm) return true;
 
-    srmodel_list_t *models = esp_srmodel_init("model");
-    if (!models) {
-        ESP_LOGE(TAG, "load sr model partition failed");
-        return false;
+    if (!s_models) {
+        s_models = esp_srmodel_init("model");
+        if (!s_models) {
+            ESP_LOGE(TAG, "load sr model partition failed");
+            return false;
+        }
     }
 
-    char *model_name = esp_srmodel_filter(models, ESP_WN_PREFIX, "nihaoxiaozhi");
+    char *model_name = esp_srmodel_filter(s_models, ESP_WN_PREFIX, "nihaoxiaozhi");
     if (!model_name) {
         ESP_LOGE(TAG, "nihaoxiaozhi WakeNet model not found");
         return false;
@@ -130,10 +161,12 @@ static void wake_task(void *arg)
     wake_runtime_t rt = {0};
     uint32_t frames = 0;
     int peak = 0;
+    bool was_waiting = false;   /* 上一轮处于暂停/等待态（息屏、录音中等） */
     TickType_t last_log = xTaskGetTickCount();
     TickType_t last_wait_log = 0;
     while (1) {
         if (!app_xiaozhi_wake_is_allowed()) {
+            was_waiting = true;
             TickType_t now = xTaskGetTickCount();
             if (now - last_wait_log >= pdMS_TO_TICKS(5000)) {
                 bool initialized = false;
@@ -153,12 +186,26 @@ static void wake_task(void *arg)
                 ESP_LOGI(TAG, "wake listening paused frames=%u peak=%d",
                          (unsigned)frames, peak);
             }
-            if (rt.data || rt.pcm) wake_runtime_release(&rt);
+            wake_runtime_stop_mic(&rt);
+            if (app_xiaozhi_wake_runtime_should_release() && (rt.data || rt.pcm)) {
+                wake_runtime_release(&rt);
+            }
             frames = 0;
             peak = 0;
             last_log = xTaskGetTickCount();
             vTaskDelay(pdMS_TO_TICKS(200));
             continue;
+        }
+
+        /* 刚从暂停恢复（典型是息屏唤醒）：错峰 500ms 再重建模型。唤醒瞬间背光、
+         * 面板上电、WiFi 退省电、天气重抓已经挤在一起拉电流，wn->create 的
+         * flash/PSRAM 大块搬运再叠上去会加深电压跌落（电池内阻大时可能触发
+         * brownout 复位），也加剧内部 RAM 的瞬时争抢。晚 500ms 对唤醒词体验
+         * 无感——用户此刻刚按完键，不会立即喊"你好小智"。*/
+        if (was_waiting) {
+            was_waiting = false;
+            vTaskDelay(pdMS_TO_TICKS(500));
+            continue;   /* 重新走一遍 allowed 检查，避免延时期间状态又变 */
         }
 
         if (!wake_runtime_init(&rt)) {
@@ -202,7 +249,8 @@ static void wake_task(void *arg)
         wakenet_state_t detected = rt.wn->detect(rt.data, rt.pcm);
         if (detected == WAKENET_DETECTED) {
             ESP_LOGI(TAG, "wake word detected");
-            wake_runtime_release(&rt);
+            /* 先交还麦克风给录音任务，但保留模型供下一轮使用。 */
+            wake_runtime_stop_mic(&rt);
             app_xiaozhi_wake_trigger();
             vTaskDelay(pdMS_TO_TICKS(700));
         }

@@ -1,5 +1,6 @@
 #include "esp_err.h"
 #include "esp_log.h"
+#include "esp_system.h"
 #include "app_aht20.h"
 #include "app_battery.h"
 #include "app_brightness.h"
@@ -21,8 +22,35 @@
 
 static const char *TAG = "app";
 
+/* 开机第一件事：把上次是怎么没的打出来。
+ *
+ * 设备"偶尔自己重启"有四类完全不同的成因，靠现象根本分不开，但复位原因寄存器
+ * 一句话就能定位：BROWNOUT=供电跌落（电池内阻大、唤醒瞬间背光+WiFi+功放同时拉
+ * 电流），TASK_WDT=某任务饿死看门狗（上一次日志里有任务名），PANIC=崩溃或
+ * abort（含 LVGL 断言，上一次日志里有 backtrace），SW=代码主动重启。
+ * 没有这一行，排查只能靠猜。*/
+static void log_reset_reason(void)
+{
+    esp_reset_reason_t r = esp_reset_reason();
+    const char *name;
+    switch (r) {
+        case ESP_RST_POWERON:   name = "上电/复位键"; break;
+        case ESP_RST_EXT:       name = "外部复位引脚"; break;
+        case ESP_RST_SW:        name = "软件 esp_restart()"; break;
+        case ESP_RST_PANIC:     name = "崩溃或 abort — 看上一次日志的 backtrace"; break;
+        case ESP_RST_INT_WDT:   name = "中断看门狗 — 有代码长时间关中断"; break;
+        case ESP_RST_TASK_WDT:  name = "任务看门狗 — 看上一次日志里超时的任务名"; break;
+        case ESP_RST_WDT:       name = "其它看门狗"; break;
+        case ESP_RST_BROWNOUT:  name = "欠压 brownout — 供电在瞬时大电流下跌落"; break;
+        case ESP_RST_DEEPSLEEP: name = "深睡唤醒"; break;
+        default:                name = "未知"; break;
+    }
+    ESP_LOGW(TAG, "=== reset reason = %d (%s) ===", (int)r, name);
+}
+
 void app_main(void)
 {
+    log_reset_reason();
     ESP_ERROR_CHECK(lvgl_port_init());
     esp_err_t brightness_ret = app_brightness_init();
     if (brightness_ret != ESP_OK) {

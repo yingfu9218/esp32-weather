@@ -39,7 +39,22 @@ static const lv_image_dsc_t *s_assistant_avatar = &xiaozhi_robot_avatar;
 
 static xiaozhi_message_t s_msgs[XIAOZHI_MESSAGE_MAX];
 static int s_msg_count;
+static int s_chat_next_y = CHAT_TOP_PAD;
 static xiaozhi_state_t s_state = XIAOZHI_STATE_IDLE;
+
+/* 每条消息对应的 4 个 LVGL 对象 + 它占的纵向区间。留着句柄是为了在历史满了以后
+ * 只回收最早一条，而不是把整页 clean 掉重建——见 drop_oldest_row()。 */
+typedef struct {
+    lv_obj_t *bubble;
+    lv_obj_t *avatar;
+    lv_obj_t *text;
+    lv_obj_t *time;
+    int y;   /* 气泡顶部 y（其余三个对象按各自偏移跟随） */
+    int h;   /* 气泡高度 */
+} chat_row_t;
+
+static chat_row_t s_rows[XIAOZHI_MESSAGE_MAX];
+static int s_row_count;   /* 恒等于已渲染的行数，与 s_msgs 前 s_msg_count 项一一对应 */
 
 static void (*s_press_cb)(void *user);
 static void (*s_release_cb)(void *user);
@@ -110,7 +125,9 @@ static int text_width(const char *text, const lv_font_t *font) {
     return p.x;
 }
 
-static int add_message(lv_obj_t *parent, const xiaozhi_message_t *msg, int y) {
+/* 渲染一条消息，返回下一条的起始 y。row 非空时回填本条的对象句柄供后续回收。 */
+static int add_message(lv_obj_t *parent, const xiaozhi_message_t *msg, int y,
+                       chat_row_t *row) {
     bool is_user = msg->role == XIAOZHI_MSG_USER;
     const lv_font_t *font = &font_ui_16_500;
     const char *text = msg->text[0] ? msg->text : " ";
@@ -131,12 +148,12 @@ static int add_message(lv_obj_t *parent, const xiaozhi_message_t *msg, int y) {
     const lv_image_dsc_t *avatar = msg->avatar ? msg->avatar :
         (is_user ? s_user_avatar : s_assistant_avatar);
 
-    bubble_panel(parent, bubble_x, y, bubble_w, bubble_h,
+    lv_obj_t *b = bubble_panel(parent, bubble_x, y, bubble_w, bubble_h,
                  is_user ? 10 : 9,
                  is_user ? lv_color_hex(0x00638F) : lv_color_hex(0x0B2038),
                  is_user ? lv_color_hex(0x00D5FF) : lv_color_hex(0x6E94C2),
                  0xDD, is_user ? LV_OPA_COVER : 0x88);
-    ui_img_size(parent, avatar, avatar_x, avatar_y, avatar_w, avatar_h);
+    lv_obj_t *a = ui_img_size(parent, avatar, avatar_x, avatar_y, avatar_w, avatar_h);
 
     lv_obj_t *l = lv_label_create(parent);
     lv_label_set_text(l, text);
@@ -152,25 +169,83 @@ static int add_message(lv_obj_t *parent, const xiaozhi_message_t *msg, int y) {
     lv_obj_set_pos(t, bubble_x + bubble_w - 34, y + bubble_h - 16);
     lv_obj_set_size(t, 31, 13);
 
+    if (row) {
+        row->bubble = b;
+        row->avatar = a;
+        row->text = l;
+        row->time = t;
+        row->y = y;
+        row->h = bubble_h;
+    }
     return y + bubble_h + CHAT_GAP;
 }
 
+static void destroy_row(chat_row_t *row)
+{
+    if (row->bubble) lv_obj_delete(row->bubble);
+    if (row->avatar) lv_obj_delete(row->avatar);
+    if (row->text)   lv_obj_delete(row->text);
+    if (row->time)   lv_obj_delete(row->time);
+    memset(row, 0, sizeof(*row));
+}
+
+/* 历史满了：只回收最早一条的 4 个对象，其余整体上移空出来的高度。
+ *
+ * 从前这里走的是 lv_obj_clean(s_chat) + 全量重建 32 个对象。对象数是有上限的，
+ * 但"每来一句话就析构重建 32 个对象"让分配次数随对话轮数线性增长，是长时间聊天
+ * 后 LVGL 堆碎片化、最终 lv_malloc 失败的主要来源。增量回收把每条消息的分配从
+ * 32 个对象降到 4 个，且释放的正是刚腾出的同规格块，碎片不再累积。 */
+static void drop_oldest_row(void)
+{
+    if (s_row_count <= 0) return;
+
+    int dy = s_rows[0].h + CHAT_GAP;
+    destroy_row(&s_rows[0]);
+
+    for (int i = 1; i < s_row_count; i++) {
+        chat_row_t *r = &s_rows[i];
+        /* 逐对象平移，保留各自相对气泡的偏移（头像、时间戳都不与气泡同 y） */
+        if (r->bubble) lv_obj_set_y(r->bubble, lv_obj_get_y(r->bubble) - dy);
+        if (r->avatar) lv_obj_set_y(r->avatar, lv_obj_get_y(r->avatar) - dy);
+        if (r->text)   lv_obj_set_y(r->text,   lv_obj_get_y(r->text)   - dy);
+        if (r->time)   lv_obj_set_y(r->time,   lv_obj_get_y(r->time)   - dy);
+        r->y -= dy;
+        s_rows[i - 1] = *r;
+    }
+    s_row_count--;
+    memset(&s_rows[s_row_count], 0, sizeof(s_rows[0]));
+    s_chat_next_y -= dy;
+}
+
+static void scroll_to_bottom(void)
+{
+    lv_obj_update_layout(s_chat);
+    lv_obj_scroll_to_y(s_chat, LV_COORD_MAX, LV_ANIM_OFF);
+}
+
+/* 全量重建。只在整批替换历史时用（ui_xiaozhi_update / set_press_handler 的清空），
+ * 逐条追加走 ui_xiaozhi_append_message 的增量路径。 */
 static void chat_render(void)
 {
     if (!s_chat) return;
     lv_obj_clean(s_chat);
+    memset(s_rows, 0, sizeof(s_rows));   /* clean 已删光子对象，句柄一并失效 */
     int y = CHAT_TOP_PAD;
     int n = clamp_int(s_msg_count, 0, XIAOZHI_MESSAGE_MAX);
-    for (int i = 0; i < n; i++) y = add_message(s_chat, &s_msgs[i], y);
-    lv_obj_update_layout(s_chat);
-    lv_obj_scroll_to_y(s_chat, LV_COORD_MAX, LV_ANIM_OFF);  /* 滚到底 */
+    for (int i = 0; i < n; i++) y = add_message(s_chat, &s_msgs[i], y, &s_rows[i]);
+    s_row_count = n;
+    s_chat_next_y = y;
+    scroll_to_bottom();
 }
 
-static void push_message(xiaozhi_message_role_t role, const char *text, const char *time)
+/* 返回 true 表示丢弃了最早一条，现有对象需要重排。 */
+static bool push_message(xiaozhi_message_role_t role, const char *text, const char *time)
 {
+    bool shifted = false;
     if (s_msg_count >= XIAOZHI_MESSAGE_MAX) {
         for (int i = 1; i < XIAOZHI_MESSAGE_MAX; i++) s_msgs[i - 1] = s_msgs[i];
         s_msg_count = XIAOZHI_MESSAGE_MAX - 1;
+        shifted = true;
     }
     xiaozhi_message_t *m = &s_msgs[s_msg_count++];
     memset(m, 0, sizeof(*m));
@@ -178,6 +253,7 @@ static void push_message(xiaozhi_message_role_t role, const char *text, const ch
     lv_strlcpy(m->text, text ? text : "", sizeof(m->text));
     lv_strlcpy(m->time, time ? time : "", sizeof(m->time));
     m->avatar = NULL;
+    return shifted;
 }
 
 static const char *state_label_text(xiaozhi_state_t st)
@@ -279,16 +355,40 @@ void ui_xiaozhi_set_state(xiaozhi_state_t state)
 
 void ui_xiaozhi_append_message(xiaozhi_message_role_t role, const char *text, const char *time)
 {
-    push_message(role, text, time);
-    chat_render();
+    bool shifted = push_message(role, text, time);
+    if (!s_chat) return;
+
+    /* 无论是否达到上限，每条消息都只新建 4 个对象：满了就先回收最早一条并把
+     * 其余上移（drop_oldest_row），不再 clean 整页重建。 */
+    if (shifted) drop_oldest_row();
+
+    /* s_rows 与 s_msgs 若因异常路径失配，退回全量重建保证一致 */
+    if (s_row_count != s_msg_count - 1) { chat_render(); return; }
+
+    s_chat_next_y = add_message(s_chat, &s_msgs[s_msg_count - 1], s_chat_next_y,
+                                &s_rows[s_row_count]);
+    s_row_count++;
+    scroll_to_bottom();
 }
 
 void ui_xiaozhi_update_last_text(const char *text)
 {
-    if (s_msg_count == 0) { push_message(XIAOZHI_MSG_ASSISTANT, text, ""); chat_render(); return; }
+    if (s_msg_count == 0) {
+        ui_xiaozhi_append_message(XIAOZHI_MSG_ASSISTANT, text, "");
+        return;
+    }
     xiaozhi_message_t *m = &s_msgs[s_msg_count - 1];
     lv_strlcpy(m->text, text ? text : "", sizeof(m->text));
-    chat_render();
+
+    if (!s_chat) return;
+    if (s_row_count != s_msg_count) { chat_render(); return; }
+
+    /* 只重建最后一行：文本变了高度可能跟着变，故从它原来的 y 重排并更新 next_y */
+    int idx = s_row_count - 1;
+    int y = s_rows[idx].y;
+    destroy_row(&s_rows[idx]);
+    s_chat_next_y = add_message(s_chat, &s_msgs[idx], y, &s_rows[idx]);
+    scroll_to_bottom();
 }
 
 void ui_xiaozhi_show_activation(const char *code)

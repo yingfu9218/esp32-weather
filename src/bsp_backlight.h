@@ -15,6 +15,12 @@ esp_err_t bsp_backlight_init(void);
 /* 设置亮度，level 取值 5-100（%）。0-4 会被夹到 5，避免全黑看不到屏。*/
 void bsp_backlight_set(int level);
 
+/* 用硬件 fade 在 ramp_ms 内渐变到 level。息屏唤醒专用：唤醒瞬间面板上电、
+ * WiFi 退省电已经在拉电流，背光再瞬间跳到高占空比会加深电压跌落（电池内阻
+ * 大时可触发 brownout 复位）；渐亮把这一级电流阶跃摊平。fade 不可用时退化为
+ * 立即设置。*/
+void bsp_backlight_ramp(int level, int ramp_ms);
+
 /* 直接关闭背光，用于物理屏幕开关；不改变保存的亮度档位。*/
 void bsp_backlight_off(void);
 

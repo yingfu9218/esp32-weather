@@ -21,6 +21,7 @@
 
 static const char *TAG = "bsp_backlight";
 static bool s_ready;
+static bool s_fade_ready;   /* ledc_fade_func_install 成功；失败则 ramp 退化为瞬时 */
 
 static int clamp_level(int level)
 {
@@ -29,18 +30,44 @@ static int clamp_level(int level)
     return level;
 }
 
+/* 若有 NO_WAIT fade 尚在进行，先停掉。否则随后的 ledc_set_duty 会被仍在跑的
+ * fade ISR 覆盖——典型触发：150ms 渐亮没走完用户又按键息屏，背光置 0 后又爬
+ * 回来。ledc_fade_stop 的文档明确：想在 fade 进行中改固定占空比，先调它。*/
+static void fade_abort(void)
+{
+    if (s_fade_ready) ledc_fade_stop(BL_LEDC_MODE, BL_LEDC_CHANNEL);
+}
+
 void bsp_backlight_set(int level)
 {
     if (!s_ready) return;
+    fade_abort();
     level = clamp_level(level);
     uint32_t duty = (uint32_t)level * BL_DUTY_MAX / BL_LEVEL_MAX;
     ledc_set_duty(BL_LEDC_MODE, BL_LEDC_CHANNEL, duty);
     ledc_update_duty(BL_LEDC_MODE, BL_LEDC_CHANNEL);
 }
 
+void bsp_backlight_ramp(int level, int ramp_ms)
+{
+    if (!s_ready) return;
+    if (!s_fade_ready || ramp_ms <= 0) {
+        bsp_backlight_set(level);
+        return;
+    }
+    fade_abort();
+    level = clamp_level(level);
+    uint32_t duty = (uint32_t)level * BL_DUTY_MAX / BL_LEVEL_MAX;
+    /* NO_WAIT：fade 由 LEDC 硬件走完，调用方不阻塞。唤醒路径在 button/powersave
+     * 任务里，不能为一个背光动画卡 100 多毫秒。*/
+    ledc_set_fade_with_time(BL_LEDC_MODE, BL_LEDC_CHANNEL, duty, ramp_ms);
+    ledc_fade_start(BL_LEDC_MODE, BL_LEDC_CHANNEL, LEDC_FADE_NO_WAIT);
+}
+
 void bsp_backlight_off(void)
 {
     if (!s_ready) return;
+    fade_abort();
     ledc_set_duty(BL_LEDC_MODE, BL_LEDC_CHANNEL, 0);
     ledc_update_duty(BL_LEDC_MODE, BL_LEDC_CHANNEL);
 }
@@ -68,6 +95,10 @@ esp_err_t bsp_backlight_init(void)
         .hpoint = 0,
     };
     ESP_RETURN_ON_ERROR(ledc_channel_config(&channel), TAG, "ledc channel config failed");
+
+    /* 装 fade 服务供 bsp_backlight_ramp 用；失败不致命，ramp 自动退化为瞬时。*/
+    s_fade_ready = (ledc_fade_func_install(0) == ESP_OK);
+    if (!s_fade_ready) ESP_LOGW(TAG, "ledc fade install failed, ramp degraded to instant");
 
     s_ready = true;
     ESP_LOGI(TAG, "backlight PWM ready on IO%d (%dHz), default %d%%",
