@@ -82,10 +82,26 @@ static void start_sntp_once(bool connected)
     }
 }
 
+static TaskHandle_t s_time_task_handle;
+static volatile bool s_paused;
+
+/* 节能息屏暂停时钟刷新：屏黑着没人看时间，每秒格式化字符串 + 打 LVGL 锁 +
+ * lv_async_call 纯属把芯片从 light-sleep 里拽醒。恢复时 notify 立即刷一次，
+ * 唤醒瞬间时间就是准的，不会显示旧值。*/
+void app_time_set_paused(bool paused)
+{
+    s_paused = paused;
+    if (!paused && s_time_task_handle) xTaskNotifyGive(s_time_task_handle);
+}
+
 static void time_task(void *arg)
 {
     (void)arg;
     while (1) {
+        if (s_paused) {
+            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(30000));
+            continue;
+        }
         time_t now = time(NULL);
         struct tm tm;
         localtime_r(&now, &tm);
@@ -109,7 +125,7 @@ esp_err_t app_time_init(void)
     app_wifi_register_observer(start_sntp_once);
     if (app_wifi_is_connected()) start_sntp_once(true);
     BaseType_t ret = xTaskCreatePinnedToCoreWithCaps(time_task, "app_time", 3072, NULL, 2,
-                                                     NULL, tskNO_AFFINITY,
+                                                     &s_time_task_handle, tskNO_AFFINITY,
                                                      MALLOC_CAP_SPIRAM);
     return ret == pdPASS ? ESP_OK : ESP_ERR_NO_MEM;
 }

@@ -5,6 +5,7 @@
 
 #include "app_aht20.h"
 #include "app_battery.h"
+#include "app_time.h"
 #include "app_brightness.h"
 #include "app_config.h"
 #include "app_weather.h"
@@ -27,6 +28,7 @@ static const char *TAG = "app_powersave";
 #define PS_DEFAULT_BAT    1
 #define PS_DEFAULT_MIN    10
 #define PS_POLL_MS        1000
+#define PS_POLL_SLEEP_MS  3000   /* 睡眠态降频轮询：状态变化都有 notify 叫醒，轮询只兜底 USB 插拔检测 */
 #define PS_TASK_STACK     8192   /* enter/exit_low_power 调多个服务+LVGL 接口，留足栈；放 PSRAM 不占内部 RAM */
 #define PS_TASK_PRIORITY  1
 
@@ -143,6 +145,10 @@ void app_powersave_notify_activity(void)
     if (s_lock) xSemaphoreTake(s_lock, portMAX_DELAY);
     s_last_activity_ms = t;
     if (s_lock) xSemaphoreGive(s_lock);
+    /* 立即叫醒 powersave_task 重新评估状态：按键唤醒走 toggle_screen→本函数，
+     * notify 让 exit_low_power 在毫秒级触发，而不是等下一个轮询周期（睡眠态
+     * 轮询已放宽到 3s，没有这个 notify 唤醒会明显变慢）。*/
+    if (s_task) xTaskNotifyGive(s_task);
     /* 诊断：若“无操作”时仍频繁打印，说明有误触发的录音/按键/唤醒在重置计时。*/
     ESP_LOGI(TAG, "activity reset @%us", (unsigned)(t / 1000));
 }
@@ -191,12 +197,14 @@ static void enter_low_power(void)
     xSemaphoreGive(s_state_lock);
     ESP_LOGI(TAG, "enter low-power");
 
-    app_xiaozhi_wake_pause();     /* 1. 停唤醒词（wake_task 异步释放 mic+模型，零竞态）*/
-    app_wifi_set_powersave(true); /* 2. PS_MIN_MODEM */
-    app_aht20_set_paused(true);   /* 3. 停温湿度采样 */
-    app_weather_set_paused(true); /* 4. 停天气刷新 */
-    lvgl_port_suspend();          /* 5. 协作式停 LVGL + 关显示面板 */
-    pm_allow_lowpower(true);      /* 6. 最后放行 DFS+light-sleep（前面外设全部静默后才降功耗）*/
+    app_xiaozhi_wake_pause();       /* 1. 停唤醒词（wake_task 异步释放 mic+模型，零竞态）*/
+    app_xiaozhi_set_suspended(true);/* 2. 断开小智 ws——息屏后最大的 RF 耗电项（5s 心跳）*/
+    app_time_set_paused(true);      /* 3. 停 1Hz 时钟刷新（屏黑着没人看）*/
+    app_wifi_set_powersave(true);   /* 4. PS_MAX_MODEM（ws 已断，无入站时延要求）*/
+    app_aht20_set_paused(true);     /* 5. 停温湿度采样 */
+    app_weather_set_paused(true);   /* 6. 停天气刷新 */
+    lvgl_port_suspend();            /* 7. 协作式停 LVGL(降到 1Hz) + 关显示面板 */
+    pm_allow_lowpower(true);        /* 8. 最后放行 DFS+light-sleep（前面外设全部静默后才降功耗）*/
 }
 
 /* 退出低功耗：唤醒后逆序无损恢复。亮屏入口都已调 app_brightness_screen_on，
@@ -209,12 +217,14 @@ static void exit_low_power(void)
     xSemaphoreGive(s_state_lock);
     ESP_LOGI(TAG, "exit low-power");
 
-    pm_allow_lowpower(false);      /* 0. 先钉死满速禁休眠，再恢复各外设（避免恢复期被降频/休眠打断）*/
-    lvgl_port_resume();            /* 1. 开面板 + 恢复 LVGL task（立即重绘一帧）*/
-    app_aht20_set_paused(false);   /* 2. 恢复温湿度 */
-    app_weather_set_paused(false); /* 3. 恢复天气（内部 notify 立即重抓）*/
-    app_wifi_set_powersave(false); /* 4. PS_NONE */
-    app_xiaozhi_wake_resume();     /* 5. 恢复唤醒词（wake_task 异步 mic_start，失败有重试）*/
+    pm_allow_lowpower(false);        /* 0. 先钉死满速禁休眠，再恢复各外设（避免恢复期被降频/休眠打断）*/
+    lvgl_port_resume();              /* 1. 开面板 + 恢复 LVGL task（先刷一帧再点亮）*/
+    app_time_set_paused(false);      /* 2. 恢复时钟（notify 立即刷，亮屏即是准点）*/
+    app_aht20_set_paused(false);     /* 3. 恢复温湿度 */
+    app_weather_set_paused(false);   /* 4. 恢复天气（内部 notify 立即重抓）*/
+    app_wifi_set_powersave(false);   /* 5. PS_NONE */
+    app_xiaozhi_set_suspended(false);/* 6. 重连小智 ws（直连端点，亚秒~3s 恢复）*/
+    app_xiaozhi_wake_resume();       /* 7. 恢复唤醒词（wake_task 异步 mic_start，失败有重试）*/
 }
 
 static void powersave_task(void *arg)
@@ -222,7 +232,10 @@ static void powersave_task(void *arg)
     (void)arg;
     uint32_t diag_ms = 0;
     for (;;) {
-        vTaskDelay(pdMS_TO_TICKS(PS_POLL_MS));
+        /* 亮屏 1s 轮询；睡眠态放宽到 3s 少醒 2/3——notify_activity 会即时叫醒，
+         * 轮询只负责 USB 插拔这类无事件源的状态检测。*/
+        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(s_sleeping ? PS_POLL_SLEEP_MS
+                                                          : PS_POLL_MS));
 
         int enabled, battery_only, minutes;
         uint32_t last;

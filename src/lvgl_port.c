@@ -28,7 +28,9 @@
  * 10→6 再还 3.8KB。实测 6 行下 UI 刷新无可感知差异。*/
 #define LVGL_BUF_LINES 6
 #define LVGL_TASK_DELAY_MS 5
-#define LVGL_SUSPEND_DELAY_MS 200  /* 息屏时 LVGL 轮询间隔：仍周期跑 lv_timer_handler 排空 timer（不堆积→不触发看门狗），但把 CPU 唤醒从 200Hz 降到 5Hz 省电 */
+#define LVGL_SUSPEND_DELAY_MS 1000 /* 息屏时 LVGL 轮询间隔：仍周期跑 lv_timer_handler 排空 timer（不堆积→不触发看门狗），
+                                    * 但把 CPU 唤醒降到 1Hz 省电。曾是 5Hz——理由是"GRAM 最多 200ms 旧"，现已不需要：
+                                    * lvgl_port_resume 在开面板前先跑一轮 lv_timer_handler 刷出最新帧，旧帧不会上屏 */
 #define LVGL_TASK_STACK 16384
 #define LVGL_TASK_PRIORITY 2
 
@@ -69,10 +71,12 @@ void lvgl_port_suspend(void)
 
 void lvgl_port_resume(void)
 {
-    /* 唤醒：恢复 LVGL 满速并开面板。LVGL 全程在跑、GRAM 一直被刷新（息屏期间仍以
-     * 5Hz 更新，最多 200ms 旧），开面板即显示最新画面，无白屏。*/
+    /* 唤醒：恢复 LVGL 满速并开面板。息屏空转只有 1Hz，GRAM 里可能是最多 1 秒前的
+     * 旧帧——开面板前先跑一轮 lv_timer_handler 把积压的 async/timer 排空并刷出
+     * 最新帧（持锁调用，与 lvgl_task 串行，安全），保证亮屏第一眼就是新画面。*/
     lvgl_port_lock();
     s_suspended = false;
+    lv_timer_handler();
     esp_lcd_panel_disp_on_off(s_panel, true);
     lvgl_port_unlock();
 }

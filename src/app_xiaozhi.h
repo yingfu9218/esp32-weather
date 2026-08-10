@@ -16,6 +16,7 @@ bool app_xiaozhi_wake_is_allowed(void);
 bool app_xiaozhi_wake_runtime_should_release(void);
 void app_xiaozhi_wake_pause(void);    /* 节能息屏：停唤醒词（按键唤醒） */
 void app_xiaozhi_wake_resume(void);   /* 唤醒恢复：重启唤醒词 */
+void app_xiaozhi_set_suspended(bool suspended); /* 节能息屏：断开/恢复 ws（RF 静默） */
 /* 有声书等本地实时音频播放期间独立阻止唤醒词，避免与节能暂停状态互相覆盖。 */
 void app_xiaozhi_wake_set_audio_busy(bool busy);
 void app_xiaozhi_wake_status_snapshot(bool *initialized, bool *ws_ready,

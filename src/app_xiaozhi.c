@@ -33,6 +33,7 @@ static bool s_activating;
 static esp_websocket_client_handle_t s_ws;
 static int s_spk_rate = 24000;
 static volatile bool s_ws_ready;
+static volatile bool s_ws_suspended;   /* 节能息屏：断开 ws 省 RF（见 app_xiaozhi_set_suspended） */
 static TaskHandle_t s_mic_task;
 static TaskHandle_t s_tts_task;
 static TaskHandle_t s_xiaozhi_task;
@@ -596,6 +597,22 @@ static void xiaozhi_task(void *arg)
     (void)arg;
     int reconnect_fail = 0;   /* 直连重连连续失败计数，达阈值回退 OTA */
     while (1) {
+        /* 节能息屏：断开 ws 彻底静默 RF。连接保持时 ping_interval(5s) + TCP 保活
+         * 每几秒把 WiFi 从省电态拽起来发包，是息屏后最大的耗电项；而息屏时唤醒词
+         * 已停、屏也黑着，没有任何路径能用到这条连接，纯烧电。s_ws_url 保留，
+         * 唤醒后 set_suspended(false) notify 本任务，走下方直连重连（亚秒~3s）。*/
+        if (s_ws_suspended) {
+            if (s_ws && !s_recording) {   /* 录音中不销毁（理论不该发生，防御） */
+                ESP_LOGI(TAG, "powersave: close websocket");
+                s_ws_ready = false;
+                esp_websocket_client_destroy(s_ws);
+                s_ws = NULL;
+                set_ui_state(XIAOZHI_STATE_CONNECTING);  /* 唤醒瞬间 UI 如实显示重连中 */
+            }
+            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(60000));
+            continue;
+        }
+
         app_config_t cfg;
         config_snapshot_copy(&cfg);
         lv_strlcpy(s_ota_url, cfg.xiaozhi_ota_url, sizeof(s_ota_url));
@@ -750,6 +767,14 @@ bool app_xiaozhi_wake_runtime_should_release(void)
  * 唤醒时恢复（wake_task 下轮自行 wake_runtime_init + mic_start，失败有重试）。*/
 void app_xiaozhi_wake_pause(void)  { s_wake_paused = true; }
 void app_xiaozhi_wake_resume(void) { s_wake_paused = false; }
+
+/* 节能息屏挂起/恢复 ws 连接。true：xiaozhi_task 下一轮循环里断开 ws（RF 静默）；
+ * false：立刻 notify 任务走直连重连。都只置标志+notify，可从任意任务上下文调。*/
+void app_xiaozhi_set_suspended(bool suspended)
+{
+    s_ws_suspended = suspended;
+    if (s_xiaozhi_task) xTaskNotifyGive(s_xiaozhi_task);
+}
 void app_xiaozhi_wake_set_audio_busy(bool busy) { s_wake_audio_busy = busy; }
 
 void app_xiaozhi_wake_status_snapshot(bool *initialized, bool *ws_ready,

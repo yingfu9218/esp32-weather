@@ -49,6 +49,18 @@ esp_err_t bsp_audio_init(void)
     ESP_RETURN_ON_ERROR(gpio_config(&io), TAG, "ctrl gpio");
     gpio_set_level(SPK_CTRL, 0);
 
+    /* light-sleep 窗口 PM_SLP_DISABLE_GPIO 会把数字脚置高阻。IO17 悬空时 NS4168
+     * CTRL 电平漂移可能让功放间歇半导通（毫安级白耗电 + 喇叭沙沙声）；mic 的
+     * BCLK/WS 悬空会给 ICS-43434 输入级造成穿通电流，还可能被噪声当时钟把它从
+     * 无时钟 sleep 里搅醒。睡眠态统一钉成 input+下拉。放音期间音频路径持
+     * NO_LIGHT_SLEEP PM 锁、根本不会进 light-sleep，故不影响播放。*/
+    gpio_sleep_set_direction(SPK_CTRL, GPIO_MODE_INPUT);
+    gpio_sleep_set_pull_mode(SPK_CTRL, GPIO_PULLDOWN_ONLY);
+    gpio_sleep_set_direction(MIC_BCLK, GPIO_MODE_INPUT);
+    gpio_sleep_set_pull_mode(MIC_BCLK, GPIO_PULLDOWN_ONLY);
+    gpio_sleep_set_direction(MIC_WS, GPIO_MODE_INPUT);
+    gpio_sleep_set_pull_mode(MIC_WS, GPIO_PULLDOWN_ONLY);
+
     /* 麦克风 I2S0 独立 RX 主机（按原理图 v2：ICS-43434 WS=IO6 BCLK=IO16 DIN=IO15，LR=GND）。
      * 主机自行产生 BCLK/WS 驱动麦克风；读 32bit 立体声两 slot、软件选有信号的一路。 */
     i2s_chan_config_t rxc = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);

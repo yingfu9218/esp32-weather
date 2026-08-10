@@ -3,103 +3,120 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-A 480x320 landscape LVGL v9 weather/dashboard UI that runs on two targets from one shared codebase:
-an **ESP32-S3 firmware** (ESP-IDF + PlatformIO) and an **SDL2 PC simulator**. All page code, images, and
-fonts in `ui/` are platform-agnostic and compiled into both targets; only the entry point and drivers differ.
+ESP32-S3 智能桌面终端：480x320 横屏 LVGL v9 界面，功能包括天气/时钟、小智 AI 语音对话
+（WebSocket + "你好小智"唤醒词）、SD 卡有声书播放、Web 管理页、节能息屏。曾有 SDL2 PC
+模拟器（`sim/`），现在根 `CMakeLists.txt` 已固定为 ESP-IDF 工程，模拟器在 HEAD 上不可直接
+构建（部分页面直接调用固件函数）；回归主要靠 `tools/check_*.py` 静态检查脚本。
 
-See `AGENTS.md` for commit/PR conventions and coding-style prefixes. This file focuses on build mechanics
-and architecture not obvious from a single file.
+提交规范与代码风格前缀见 `AGENTS.md`。
 
-## Two build systems share one top-level `CMakeLists.txt`
-
-This is the most important gotcha. The repo is mid-migration from simulator to firmware, and the root
-`CMakeLists.txt` is the contested file:
-
-- **At git HEAD**, `CMakeLists.txt` is the **SDL2 simulator** project (`project(weather_sim C)`, FetchContent
-  LVGL, builds `sim/main.c`).
-- **In the current working tree**, it has been swapped to the **ESP-IDF** project (`include(.../project.cmake)`,
-  `project(esp32_weather)`).
-
-So `cmake -B build` builds whichever version is currently checked out. The cached `build/` dir is a simulator
-build. If you need to build the simulator but the working tree has the IDF version, restore the sim CMakeLists
-first (`git show HEAD:CMakeLists.txt`). Do not assume `cmake -B build` always means "the simulator."
-
-### Firmware (ESP32-S3)
+## 构建与烧录
 
 ```bash
-pio run                          # build firmware (platformio.ini, esp32-s3-devkitm-1, 16MB flash)
-pio run -t upload                # flash via upload_port in platformio.ini
-pio device monitor -b 115200     # serial monitor
+pio run                          # 编译固件（esp32-s3-devkitm-1, 16MB flash, 8MB OPI PSRAM）
+pio run -t upload                # 烧录（端口在 platformio.ini 的 upload_port）
+pio device monitor -b 115200     # 串口监视器（烧录前必须关掉，否则端口被占）
 ```
 
-Sources/includes are registered in `src/CMakeLists.txt`, which globs all of `ui/*.c`, `ui/pages/*.c`,
-and `ui/assets/*.c`. Display panel driver is the managed component `espressif/esp_lcd_st7796`.
+烧录注意：`upload_flags` 用了 `--before=no_reset`，esptool 不会自动复位进下载模式。
+烧录失败/设备半砖时，手动按住 BOOT → 点 RST → 松 BOOT 再烧。不要加回 `--no-stub`——
+ROM loader 擦大分区不喂 RTC 看门狗，会中途断流（"Serial data stream stopped"）。
 
-### Simulator (PC)
+分区表 `partitions.csv`：factory 14MB + `model` 1MB（spiffs，存 esp-sr 唤醒词模型）。
+`tools/platformio_srmodels.py`（extra_script）负责生成并烧写模型分区。flash 很紧：
+动态中文文本只允许 `font_ui_11_500` 和 `font_ui_16_500` 两个全集 CJK 字体
+（`tools/gen_fonts.sh` 的 `FULL_CJK_FONTS`），换字号要迁移角色并删旧字体。
 
-```bash
-python3 tools/gen_assets.py      # regenerate ui/assets/*.c image arrays from PNGs (only if art changed)
-bash   tools/gen_fonts.sh        # regenerate ui/assets/font_*.c + ui/ui_fonts.h (only if glyphs changed)
-cmake -B build && cmake --build build -j
-./build/weather_sim              # interactive; starts on page 1
-```
+## 最重要的陷阱：LVGL 配置是双轨的
 
-Requires SDL2 (`pkg-config sdl2`) and vendored LVGL under `third_party/lvgl/` (populate with
-`tools/fetch_lvgl.sh`; both CMakeLists fall back to a git clone of `release/v9.3` if absent).
+**固件不读 `lv_conf.h`。** sdkconfig 里 `CONFIG_LV_CONF_SKIP=y`，固件的 LVGL 配置全部
+来自 Kconfig（`CONFIG_LV_*`）。仓库根的 `lv_conf.h` 只服务（已失修的）模拟器。改固件的
+LVGL 行为要动：
 
-## Testing — there is no unit-test framework
+- **sdkconfig** 的 `CONFIG_LV_*` 条目（外科手术式单行编辑，见下节）
+- **断言处理**：`lv_assert_handler.h`（仓库根）— 由
+  `CONFIG_LV_ASSERT_HANDLER_INCLUDE="../../../../lv_assert_handler.h"` 注入，把断言从
+  默认 `while(1)` 改成打印+`abort()`。默认死循环会握着 LVGL 递归锁卡死全部模块，表现为
+  黑屏无响应永久变砖。
+- **内存分配**：`ui/lv_port_mem.c`（`CONFIG_LV_USE_CUSTOM_MALLOC=y`）— 固件上给 LVGL
+  从 PSRAM 取 1.5MB 用 `multi_heap` 自建独占堆（`UI_POOL_BYTES`），与 WiFi/HTTP/opus
+  的分配隔离防碎片；池满自动回退共享 PSRAM 堆（退化不崩溃）。模拟器分支走 libc malloc。
+- 固件 `CONFIG_LV_USE_LOG` 是关的：`LV_LOG_*` 全部编译为空，别指望 LVGL 日志出现在串口。
 
-Regression is visual. After UI/asset changes, rebuild the simulator and run screenshot comparison:
+## sdkconfig 只做单行手术
 
-```bash
-for p in $(seq 1 10); do
-  ./build/weather_sim --shoot "$p" "/tmp/weather_p$p.ppm"
-  python3 tools/cmp_shot.py "$p" "/tmp/weather_p$p.ppm"
-done
-```
+改 `sdkconfig.esp32-s3-devkitm-1` 永远用精准的单行增删改，**绝不删掉重新生成**——
+会丢 PSRAM/OPI、16MB flash、自定义分区表、唤醒词模型（srmodels 目标消失）等配置。
+构建系统自身的规范化重写没问题（会保留显式值）。
 
-`--shoot <page> <out.ppm>` renders one frame headlessly. `cmp_shot.py` does a *sampled mean-abs pixel diff*
-against `assets/preview_page_<N>.png` and fails if mean ≥ 40 — a coarse regression guard, NOT pixel-perfect.
-For interaction flows use the focused checkers: `tools/check_page7_interaction.py` (WiFi password),
-`tools/check_page8_brightness.py` (brightness drag).
+## UI 架构（`ui/`，平台无关）
 
-## UI architecture
+- **导航**（`ui/ui.c`）：屏幕数组 `s_screen[18]`（1 起始，页 1–17）。页 1–10 在
+  `ui_init()` 预创建，页 11–17（服务/小智/音量/节能/有声书×3）首次进入时懒创建。
+  `s_parent[]` 编码返回键层级；事件回调里跳页用 `ui_nav_to_async`（经 `lv_async_call`
+  推迟，避免在事件处理中途 load screen）。
+- **数据层**（`ui/ui_data.h`）：业务↔UI 的唯一契约。每页一个 struct + setter
+  （`ui_clock_update`、`ui_xiaozhi_append_message` 等）。页面自带演示数据。
+- **小智聊天页**（page12）：增量渲染——每条消息只建 4 个对象，历史满
+  `XIAOZHI_MESSAGE_MAX`(8) 条时 `drop_oldest_row()` 删最早一条并整体上移，
+  **不要**改回 `lv_obj_clean` 全量重建（那是长聊后堆碎片化黑屏的根因）。
 
-- **Navigation** (`ui/ui.c`): all screens are pre-created once in `ui_init()` into a fixed array `s_screen[12]`
-  (1-indexed; page 11 is created lazily). Navigation is `lv_screen_load`. The static `s_parent[]` array encodes
-  the back-button hierarchy — `ui_back_cb` reads the current page id (passed as event user_data) and loads its
-  parent. Use `ui_nav_to_async` from inside event callbacks (defers via `lv_async_call`) to avoid loading a
-  screen mid-event.
-- **Pages** (`ui/pages/ui_page<N>_*.c`): each exports `ui_page<N>_*_create()` returning an `lv_obj_t*` screen,
-  plus `static` helpers. Pages are self-contained and own their widgets.
-- **Data layer** (`ui/ui_data.h`): the contract between business logic and UI. Each page has a typed struct and
-  a setter (`ui_clock_update`, `ui_forecast_update`, `ui_claude_update`, `ui_wifi_update`, `ui_brightness_update`,
-  `ui_host_update`, `ui_netinfo_update`, etc.). Pages initialize with demo data so the simulator is viewable
-  with no backend. Firmware services in `src/` call these setters with live data.
-- **Theme** (`ui/ui_theme.c`): shared colors/styles.
+## 固件层（`src/`）
 
-## Firmware layer (`src/`)
+`main.c` 开机第一行打印复位原因（`log_reset_reason`），排查偶发重启先看它。
+模块前缀：`lvgl_port_*`（LVGL↔esp_lcd，专用 FreeRTOS 任务 + 递归锁）、`bsp_*`
+（显示/触摸/背光/音频）、`app_*`（服务）。主要服务：`app_xiaozhi`（WebSocket AI 对话
++ opus 音频）、`app_xiaozhi_wake`（esp-sr WakeNet "你好小智"）、`app_audiobook`
+（SDMMC + mp3/aac 解码）、`app_powersave`（PM 锁闸门控制 DFS+light-sleep）、
+`app_button`（IO38 息屏/唤醒键、IO1 录音键，50Hz 轮询）、`app_httpd`（Web 管理）。
 
-`main.c` → `app_main()` calls `lvgl_port_init()` then app services. Module prefixes:
-`lvgl_port_*` (LVGL↔esp_lcd integration, dedicated FreeRTOS task + recursive mutex via `lvgl_port_lock/unlock`),
-`bsp_*` (display/touch board support), `app_*` (services: `app_wifi`, `app_aht20` temp/humidity sensor,
-`app_service_config` NVS-backed credentials). `flush_cb` byte-swaps RGB565 before `esp_lcd_panel_draw_bitmap`.
+### 并发与锁的铁律
 
-To bring up the firmware UI on hardware you reuse `ui/` unchanged; only `bsp_*`/`lvgl_port` need to match the
-panel. `lv_conf.h` is configured for 16-bit RGB565, and all images/fonts are compiled C arrays, so there is no
-filesystem dependency.
+- 十几个模块通过 `lvgl_port_lock()`（递归互斥锁）碰 LVGL；lvgl_task 持锁调
+  `lv_timer_handler()` 并订阅了任务看门狗（`ESP_TASK_WDT_PANIC=y`，卡死 5s panic
+  重启自愈）。TWDT 的 idle 检查是**故意关掉**的，别开回来——会误杀 WakeNet 推理、
+  有声书解码等短时霸占 CPU 的任务。
+- **LVGL 上下文禁止直接 WebSocket send**（ABBA 死锁）；小智 ws send 一律有界超时。
+- 息屏时 lvgl_task 降到 5Hz 空转排空 timer，不能完全停（`lv_async_call` 会堆积）。
 
-## Generated assets — never hand-edit `ui/assets/`
+### 内存预算（内部 RAM 极紧）
 
-- **Images** (`ui/assets/<name>.c`): produced by `tools/gen_assets.py`, which runs LVGL's `LVGLImage.py` over
-  source PNGs (backgrounds, `assets/static_page_*.png`, and the `icon_*` / `icon_wx_*` set) to emit RGB565A8
-  C arrays. The C variable name is the PNG file stem. Declarations live in `ui/assets/ui_assets.h`.
-- **Fonts** (`ui/assets/font_ui_<size>_<weight>.c` + `ui/ui_fonts.h`): produced by `tools/gen_fonts.sh`, which
-  instances Inter (Latin) + Noto Sans SC (CJK) variable fonts at specific weights, then runs `lv_font_conv`
-  per size/weight pair. The glyph subset comes from `tools/glyphs.py` (scans the source for used characters).
-  Changing on-screen text may require adding glyphs there and regenerating.
-- Source art lives in `assets/` and the design source `design.pen`; icon PNGs are regenerated by `gen_icons.py`
-  / `gen_weather_icons.py` (PIL supersampling). `render_pen.py` renders `design.pen` for visual verification.
+- 常驻缓冲一律优先 PSRAM（`heap_caps_malloc(MALLOC_CAP_SPIRAM)`）；内部 RAM 被挤会
+  导致 websocket/WiFi 任务建不起来（表现为小智"连接中"卡死、录音无反应）。
+- 但**碰 flash 读写的任务栈必须在内部 RAM**（cache 关闭窗口 PSRAM 不可访问），如
+  `xz_wake`（静态 DRAM 栈 6KB，esp-sr 建议 8KB，再压会栈溢出 panic）。
+- 功放 TX DMA 保持 8×512 别加大；LCD 绘制缓冲用 `MALLOC_CAP_DMA|INTERNAL`。
+- 内存吃紧的服务在 `app_main` 尽量早 init（晚了会 `ESP_ERR_NO_MEM`）。
 
-To change UI art or text: edit the source PNG/glyphs → rerun the generator → rebuild. Editing the generated
-`.c` directly will be overwritten.
+### 节能/唤醒链路
+
+`app_powersave` 用两把 PM 锁把 DFS+light-sleep 限定在息屏窗口：亮屏持锁钉死 160MHz，
+`enter_low_power` 按序停唤醒词→**断小智 ws**→停时钟刷新→WiFi MAX_MODEM→传感器→
+LVGL/面板（1Hz 空转），最后放行低功耗；`exit_low_power` 严格逆序（先钉满速再恢复）。
+息屏耗电的历史元凶，改回去任何一条都会显著缩短续航：ws 5s 心跳、按键 50Hz 轮询
+（现息屏 8Hz + IO38 GPIO light-sleep 唤醒保响应）、时钟 1Hz 刷新、LVGL 5Hz 空转。
+唤醒瞬间刻意错峰削电流（背光 150ms 渐亮、WakeNet 晚 500ms 重建），防电池 brownout。
+
+## 生成产物——不要手改 `ui/assets/`
+
+- **图片**：`tools/gen_assets.py` 从 `assets/` 的 PNG 生成 RGB565A8 C 数组，变量名 =
+  PNG 文件名 stem，声明在 `ui/assets/ui_assets.h`。
+- **字体**：`tools/gen_fonts.sh` 用 Inter + Noto Sans SC 生成 `font_ui_<size>_<weight>.c`；
+  字形子集来自 `tools/glyphs.py`（扫描源码用字）。改界面文案若引入新字符需重新生成。
+- 源设计在 `design.pen`，图标由 `gen_icons.py`/`gen_weather_icons.py` 生成。
+- 新增 `ui/**.c` 文件后 touch `src/CMakeLists.txt`（它靠 glob 收集源文件，需触发重新
+  configure 才能被固件收编）。
+
+## 测试与诊断
+
+无单元测试框架。改 UI/交互后跑对应的 `tools/check_*.py`（如 `check_page12_xiaozhi.py`、
+`check_xiaozhi_wake_word.py`、`check_audiobook.py`——多为源码静态断言）。
+
+排查运行期问题的固定入口（串口日志）：
+- 开机 `=== reset reason = ... ===`：区分 brownout / 看门狗 / panic / 软复位。
+- 开机 `lvgl heap: pool=1536KB ok ...`：LVGL 独占堆是否建成；`FAILED` 表示 PSRAM
+  给不出连续块，需调小 `UI_POOL_BYTES`。
+- `app_xiaozhi` 每 8 条消息打印 `lvgl_pool_free/used/frag`：独占堆水位；出现
+  `pool exhausted` 必须上调 `UI_POOL_BYTES`。
+- `wake task stack high-water`：低于 1KB 需上调 `WAKE_TASK_STACK_BYTES`。
+- 测功耗必须电池供电（USB 供电时 battery_only 模式不息屏）。

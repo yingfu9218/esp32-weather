@@ -558,10 +558,12 @@ static void ip_event_handler(void *arg, esp_event_base_t event_base, int32_t eve
 
 void app_wifi_set_powersave(bool on)
 {
-    /* 息屏切 MIN_MODEM 省 WiFi 功耗；唤醒切回 NONE 保证吞吐。connected 态可直接
-     * 切（IDF 下一个 DTIM 生效）。失败幂等：保持原 PS，不阻塞节能流程；掉线由
-     * reconnect_task 兜底。*/
-    wifi_ps_type_t ps = on ? WIFI_PS_MIN_MODEM : WIFI_PS_NONE;
+    /* 息屏切 MAX_MODEM：按 listen_interval 而非每个 DTIM 醒来听 beacon，RF 醒的
+     * 次数比 MIN_MODEM 再少一截。收包时延变差没有关系——息屏时小智 ws 已断开、
+     * 各 HTTP 轮询已暂停，没有任何服务在等入站数据。唤醒切回 NONE 保证吞吐。
+     * connected 态可直接切（IDF 下一个 DTIM 生效）。失败幂等：保持原 PS，不阻塞
+     * 节能流程；掉线由 reconnect_task 兜底。*/
+    wifi_ps_type_t ps = on ? WIFI_PS_MAX_MODEM : WIFI_PS_NONE;
     esp_err_t err = esp_wifi_set_ps(ps);
     if (err != ESP_OK) {
         ESP_LOGW(TAG, "set_ps(%d) failed: %s", on ? 1 : 0, esp_err_to_name(err));
