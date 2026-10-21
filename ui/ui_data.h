@@ -42,24 +42,28 @@ typedef struct {
 } forecast_data_t;
 void ui_forecast_update(forecast_data_t *d);
 
+// Claude Code 消耗（sub2api /api/v1/keys 字段）。limit<=0 表示不限额；
+// reset_*_at 为 Unix 秒，0 表示未知。valid=0 时页面显示 "--" 占位。
 typedef struct {
-    char update_time[32];
-    char daily_label[32];
-    char daily_cost[24];
-    int daily_pct;
-    char model_name[32];
-    char model_cost[24];
-    int model_pct;
-    char remain_hours[16];
-    int remain_hours_pct;
-    char remain_week[16];
-    char remain_week_date[24];
-    int remain_week_pct;
+    int valid;
+    double usage_5h, limit_5h;   // usage_5h / rate_limit_5h
+    double usage_1d, limit_1d;   // usage_1d / rate_limit_1d
+    double usage_7d, limit_7d;   // usage_7d / rate_limit_7d
+    long long reset_5h_at;       // reset_5h_at
+    long long reset_7d_at;       // reset_7d_at
 } claude_usage_t;
-void ui_claude_update(claude_usage_t *d);
-void ui_claude_usage_update(const char *daily_cost, int daily_pct,
-                            const char *week_cost, int week_pct,
-                            int window_pct, const char *week_date);
+void ui_claude_update(const claude_usage_t *d);
+
+// Codex 额度：只有 5 小时 / 每周两档，数据为剩余百分比（0-100）。
+// reset_*_at 为 Unix 秒，0 表示未知；valid=0 时页面显示 "--" 占位。
+typedef struct {
+    int valid;
+    int remain_5h_pct;
+    int remain_7d_pct;
+    long long reset_5h_at;
+    long long reset_7d_at;
+} codex_usage_t;
+void ui_codex_update(const codex_usage_t *d);
 
 typedef struct {
     char ssid[33];

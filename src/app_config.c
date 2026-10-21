@@ -16,6 +16,10 @@
 #define K_REGION "region"
 #define K_DOMAIN "claude_dom"
 #define K_APPID "claude_app"
+#define K_CX_DOM "codex_dom"
+#define K_CX_USR "codex_usr"
+#define K_CX_PWD "codex_pwd"
+#define K_CX_TOK "codex_tok"
 #define K_HOST_IP "host_ip"
 #define K_XZ_OTA  "xz_ota"
 #define K_CLIENTID "client_id"
@@ -25,7 +29,7 @@
 #define K_PS_EN "ps_en"
 #define K_PS_BAT "ps_bat"
 #define K_PS_MIN "ps_min"
-#define CFG_MAX_OBSERVERS 4
+#define CFG_MAX_OBSERVERS 6
 
 static const char *TAG = "app_config";
 static bool s_nvs_ready;
@@ -51,7 +55,9 @@ static void load_str(nvs_handle_t h, const char *key, char *buf, size_t len)
     esp_err_t err = nvs_get_str(h, key, buf, &l);
     if (err != ESP_OK) {
         if (err != ESP_ERR_NVS_NOT_FOUND) {
-            ESP_LOGW(TAG, "load '%s' failed: %s", key, esp_err_to_name(err));
+            // INVALID_LENGTH 时 l 被写成存储的实际长度（旧版本留下的超长值）
+            ESP_LOGW(TAG, "load '%s' failed: %s (stored=%u, buf=%u)", key, esp_err_to_name(err),
+                     (unsigned)l, (unsigned)len);
         }
         buf[0] = '\0';
     }
@@ -72,6 +78,10 @@ esp_err_t app_config_load(app_config_t *out)
     load_str(h, K_REGION, out->weather_region, sizeof(out->weather_region));
     load_str(h, K_DOMAIN, out->claude_domain, sizeof(out->claude_domain));
     load_str(h, K_APPID, out->claude_appid, sizeof(out->claude_appid));
+    load_str(h, K_CX_DOM, out->codex_domain, sizeof(out->codex_domain));
+    load_str(h, K_CX_USR, out->codex_user, sizeof(out->codex_user));
+    load_str(h, K_CX_PWD, out->codex_pass, sizeof(out->codex_pass));
+    load_str(h, K_CX_TOK, out->codex_token, sizeof(out->codex_token));
     load_str(h, K_HOST_IP, out->host_ip, sizeof(out->host_ip));
     load_str(h, K_XZ_OTA, out->xiaozhi_ota_url, sizeof(out->xiaozhi_ota_url));
     nvs_close(h);
@@ -95,18 +105,34 @@ esp_err_t app_config_save(const app_config_t *in)
     esp_err_t err = nvs_set_str(h, K_REGION, in->weather_region);
     if (err == ESP_OK) err = nvs_set_str(h, K_DOMAIN, in->claude_domain);
     if (err == ESP_OK) err = nvs_set_str(h, K_APPID, in->claude_appid);
+    if (err == ESP_OK) err = nvs_set_str(h, K_CX_DOM, in->codex_domain);
+    if (err == ESP_OK) err = nvs_set_str(h, K_CX_USR, in->codex_user);
+    if (err == ESP_OK) err = nvs_set_str(h, K_CX_PWD, in->codex_pass);
+    if (err == ESP_OK) err = nvs_set_str(h, K_CX_TOK, in->codex_token);
     if (err == ESP_OK) err = nvs_set_str(h, K_HOST_IP, in->host_ip);
     if (err == ESP_OK) err = nvs_set_str(h, K_XZ_OTA, in->xiaozhi_ota_url);
     if (err == ESP_OK) err = nvs_commit(h);
     nvs_close(h);
     if (err == ESP_OK) {
-        ESP_LOGI(TAG, "saved config: region='%s' domain='%s' appid_len=%u host='%s'",
+        ESP_LOGI(TAG, "saved config: region='%s' domain='%s' appid_len=%u codex='%s' user_len=%u host='%s'",
                  in->weather_region, in->claude_domain,
-                 (unsigned)strlen(in->claude_appid), in->host_ip);
+                 (unsigned)strlen(in->claude_appid), in->codex_domain,
+                 (unsigned)strlen(in->codex_user), in->host_ip);
         notify_observers();
     } else {
         ESP_LOGW(TAG, "save config failed: %s", esp_err_to_name(err));
     }
+    return err;
+}
+
+esp_err_t app_config_save_claude_token(const char *token)
+{
+    ESP_RETURN_ON_ERROR(ensure_nvs(), TAG, "nvs");
+    nvs_handle_t h = 0;
+    ESP_RETURN_ON_ERROR(nvs_open(CFG_NS, NVS_READWRITE, &h), TAG, "open");
+    esp_err_t err = nvs_set_str(h, K_APPID, token ? token : "");
+    if (err == ESP_OK) err = nvs_commit(h);
+    nvs_close(h);
     return err;
 }
 

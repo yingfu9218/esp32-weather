@@ -3,30 +3,39 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <time.h>
 
 #include "../assets/ui_assets.h"
 #include "../ui.h"
 #include "../ui_data.h"
 #include "../ui_fonts.h"
 #include "../ui_theme.h"
+#include "../ui_usage_widgets.h"
 
-static lv_obj_t *l_upd, *l_dlabel, *l_dcost, *b_daily, *l_dpct;
-static lv_obj_t *l_mname, *l_mcost, *b_model, *l_mpct, *l_rh, *l_rhp, *l_rw, *l_rwd, *l_rwp;
+#define ROW_N 3
+#define ROW_X 32
+#define ROW_W 244
+
+typedef struct {
+    lv_obj_t *cost, *bar, *pct, *remain;
+} usage_row_t;
+
+static lv_obj_t *l_upd;
+static usage_row_t s_row[ROW_N];     // 0=今天 1=5 小时 2=本周
+static ui_reset_blk_t s_rst[2];     // 0=5 小时重置 1=每周重置
 static lv_timer_t *s_update_timer;
 static uint32_t s_last_update_tick;
 static bool s_has_update;
 
-static lv_obj_t *bar(lv_obj_t *p, int x, int y, int w, int h) {
-    lv_obj_t *b = lv_bar_create(p);
-    lv_obj_set_pos(b, x, y);
-    lv_obj_set_size(b, w, h);
-    lv_bar_set_range(b, 0, 100);
-    lv_obj_set_style_radius(b, 5, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(b, lv_color_hex(0x18304A), LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_radius(b, 5, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(b, lv_color_hex(0x11D977), LV_PART_INDICATOR);
-    return b;
+static int calc_pct(double used, double limit) {
+    if (limit <= 0.0) return 0;
+    int p = (int)(used / limit * 100.0 + 0.5);
+    return p < 0 ? 0 : (p > 100 ? 100 : p);
+}
+
+static void fmt_money(char *out, size_t cap, double v) {
+    if (v == (double)(long long)v) snprintf(out, cap, "$%lld", (long long)v);
+    else snprintf(out, cap, "$%.2f", v);
 }
 
 static void update_elapsed_label(void) {
@@ -50,45 +59,60 @@ static void update_elapsed_label(void) {
 static void update_timer_cb(lv_timer_t *timer) {
     (void)timer;
     update_elapsed_label();
+    ui_reset_blk_tick(&s_rst[0]);
+    ui_reset_blk_tick(&s_rst[1]);
 }
 
-void ui_claude_update(claude_usage_t *d) {
-    char t[40];
-    lv_label_set_text(l_upd, d->update_time);
-    lv_label_set_text(l_dlabel, d->daily_label);
-    lv_label_set_text(l_dcost, d->daily_cost);
-    lv_bar_set_value(b_daily, d->daily_pct, LV_ANIM_OFF);
-    snprintf(t, sizeof t, "%d%%", d->daily_pct);
-    lv_label_set_text(l_dpct, t);
-    lv_label_set_text(l_mname, d->model_name);
-    lv_label_set_text(l_mcost, d->model_cost);
-    lv_bar_set_value(b_model, d->model_pct, LV_ANIM_OFF);
-    snprintf(t, sizeof t, "%d%%", d->model_pct);
-    lv_label_set_text(l_mpct, t);
-    lv_label_set_text(l_rh, d->remain_hours);
-    snprintf(t, sizeof t, "%d%%", d->remain_hours_pct);
-    lv_label_set_text(l_rhp, t);
-    lv_label_set_text(l_rw, d->remain_week);
-    lv_label_set_text(l_rwd, d->remain_week_date);
-    snprintf(t, sizeof t, "%d%%", d->remain_week_pct);
-    lv_label_set_text(l_rwp, t);
+static void set_row(const usage_row_t *r, double used, double limit) {
+    char t[56], l[24];
+    int pct = calc_pct(used, limit);
+    lv_color_t c = ui_usage_color(pct, 1);
+    if (limit > 0.0) {
+        fmt_money(l, sizeof l, limit);
+        snprintf(t, sizeof t, "$%.2f / %s", used, l);
+    } else {
+        snprintf(t, sizeof t, "$%.2f / --", used);
+    }
+    lv_label_set_text(r->cost, t);
+    lv_bar_set_value(r->bar, pct, LV_ANIM_OFF);
+    lv_obj_set_style_bg_color(r->bar, c, LV_PART_INDICATOR);
+    if (limit > 0.0) {
+        snprintf(t, sizeof t, "%d%%", pct);
+        lv_label_set_text(r->pct, t);
+        double left = limit - used;
+        fmt_money(l, sizeof l, left < 0.0 ? 0.0 : left);
+        snprintf(t, sizeof t, "剩余 %s", l);
+        lv_label_set_text(r->remain, t);
+    } else {
+        lv_label_set_text(r->pct, "--");
+        lv_label_set_text(r->remain, "无限额");
+    }
+    lv_obj_set_style_text_color(r->pct, c, 0);
 }
 
-void ui_claude_usage_update(const char *daily_cost, int daily_pct,
-                            const char *week_cost, int week_pct,
-                            int window_pct, const char *week_date) {
-    char t[40];
-    if (l_dcost) lv_label_set_text(l_dcost, daily_cost);
-    if (b_daily) lv_bar_set_value(b_daily, daily_pct, LV_ANIM_OFF);
-    if (l_dpct) { snprintf(t, sizeof t, "%d%%", daily_pct); lv_label_set_text(l_dpct, t); }
-    if (l_mcost) lv_label_set_text(l_mcost, week_cost);
-    if (b_model) lv_bar_set_value(b_model, week_pct, LV_ANIM_OFF);
-    if (l_mpct) { snprintf(t, sizeof t, "%d%%", week_pct); lv_label_set_text(l_mpct, t); }
-    if (l_rhp) { snprintf(t, sizeof t, "%d%%", window_pct); lv_label_set_text(l_rhp, t); }
-    if (l_rwd && week_date) lv_label_set_text(l_rwd, week_date);
-    if (l_rwp) { snprintf(t, sizeof t, "%d%%", week_pct); lv_label_set_text(l_rwp, t); }
-    s_last_update_tick = lv_tick_get();
-    s_has_update = true;
+static void clear_row(const usage_row_t *r) {
+    lv_label_set_text(r->cost, "--");
+    lv_bar_set_value(r->bar, 0, LV_ANIM_OFF);
+    lv_label_set_text(r->pct, "");
+    lv_label_set_text(r->remain, "");
+}
+
+void ui_claude_update(const claude_usage_t *d) {
+    if (!d || !s_row[0].cost) return;
+    if (d->valid) {
+        set_row(&s_row[0], d->usage_1d, d->limit_1d);
+        set_row(&s_row[1], d->usage_5h, d->limit_5h);
+        set_row(&s_row[2], d->usage_7d, d->limit_7d);
+        ui_reset_blk_set(&s_rst[0], d->reset_5h_at);
+        ui_reset_blk_set(&s_rst[1], d->reset_7d_at);
+        s_last_update_tick = lv_tick_get();
+        s_has_update = true;
+    } else {
+        for (int i = 0; i < ROW_N; i++) clear_row(&s_row[i]);
+        ui_reset_blk_set(&s_rst[0], 0);
+        ui_reset_blk_set(&s_rst[1], 0);
+        s_has_update = false;
+    }
     update_elapsed_label();
 }
 
@@ -112,30 +136,30 @@ lv_obj_t *ui_page4_claude_create(void) {
     ui_img_size(s, &icon_refresh, 434, 12, 30, 30);
     ui_label(s, "Claude Code 消耗情况", 104, 18, 190, &font_ui_18_700, C_TXT, LV_TEXT_ALIGN_LEFT);
     l_upd = ui_label(s, "", 326, 24, 92, &font_ui_12_600, C_TXT2, LV_TEXT_ALIGN_LEFT);
-    l_dlabel = ui_label(s, "", 32, 88, 140, &font_ui_14_600, C_TXT, LV_TEXT_ALIGN_LEFT);
-    l_dcost = ui_label(s, "", 32, 118, 240, &font_ui_20_700, C_TXT, LV_TEXT_ALIGN_LEFT);
-    b_daily = bar(s, 32, 154, 188, 11);
-    l_dpct = ui_label(s, "", 228, 154, 50, &font_ui_12_500, C_TXT3, LV_TEXT_ALIGN_LEFT);
-    ui_panel(s, 32, 183, 240, 1, 0, C_BORDER, C_BORDER, 0);
-    l_mname = ui_label(s, "", 32, 212, 240, &font_ui_16_500, C_TXT, LV_TEXT_ALIGN_LEFT);
-    l_mcost = ui_label(s, "", 32, 244, 240, &font_ui_20_700, C_TXT, LV_TEXT_ALIGN_LEFT);
-    b_model = bar(s, 32, 280, 188, 11);
-    l_mpct = ui_label(s, "", 228, 280, 50, &font_ui_12_500, C_TXT3, LV_TEXT_ALIGN_LEFT);
-    ui_img_size(s, &icon_clock_blue, 313, 116, 34, 34);
-    l_rh = ui_label(s, "", 354, 128, 70, &font_ui_16_500, C_TXT, LV_TEXT_ALIGN_LEFT);
-    l_rhp = ui_label(s, "", 424, 130, 46, &font_ui_14_700, lv_color_hex(0x37F18F), LV_TEXT_ALIGN_LEFT);
-    ui_img_size(s, &icon_calendar, 313, 199, 34, 34);
-    l_rw = ui_label(s, "", 354, 204, 70, &font_ui_16_500, C_TXT, LV_TEXT_ALIGN_LEFT);
-    l_rwd = ui_label(s, "", 354, 236, 70, &font_ui_16_500, C_TXT, LV_TEXT_ALIGN_LEFT);
-    l_rwp = ui_label(s, "", 426, 224, 46, &font_ui_14_700, lv_color_hex(0xB15DFF), LV_TEXT_ALIGN_LEFT);
+
+    // 左面板：今天 / 5 小时 / 本周 三行消耗（金额 / 限额 + 进度条 + 剩余）
+    static const char *const names[ROW_N] = {"今天消耗", "5 小时窗口", "本周消耗"};
+    for (int i = 0; i < ROW_N; i++) {
+        int y0 = 68 + i * 78;
+        ui_label(s, names[i], ROW_X, y0, 120, &font_ui_16_500, C_TXT, LV_TEXT_ALIGN_LEFT);
+        s_row[i].cost = ui_label(s, "", ROW_X + 100, y0 + 1, ROW_W - 100, &font_ui_16_700, C_TXT, LV_TEXT_ALIGN_RIGHT);
+        s_row[i].bar = ui_usage_bar(s, ROW_X, y0 + 30, 196, 10);
+        s_row[i].pct = ui_label(s, "", ROW_X + 204, y0 + 27, 40, &font_ui_14_700, C_TXT3, LV_TEXT_ALIGN_RIGHT);
+        s_row[i].remain = ui_label(s, "", ROW_X, y0 + 46, ROW_W, &font_ui_11_500, C_TXT2, LV_TEXT_ALIGN_LEFT);
+        if (i < ROW_N - 1) ui_panel(s, ROW_X, y0 + 68, ROW_W, 1, 0, C_BORDER, C_BORDER, 0);
+    }
+
+    // 右面板：5 小时重置 / 每周重置 倒计时 + 重置时刻
+    static const char *const rnames[2] = {"5 小时额度重置", "每周额度重置"};
+    ui_reset_blk_create(s, &s_rst[0], &icon_clock_blue, rnames[0], 82);
+    ui_reset_blk_create(s, &s_rst[1], &icon_calendar, rnames[1], 182);
+    ui_panel(s, 309, 175, 140, 1, 0, C_BORDER, C_BORDER, 0);
     ui_hotzone(s, 12, 8, 38, 40, ui_back_cb, (void *)(intptr_t)4);
     ui_hotzone(s, 430, 8, 40, 40, claude_refresh_cb, NULL);   // 右上角刷新图标热区
     lv_obj_add_event_cb(s, claude_screen_event_cb, LV_EVENT_SCREEN_LOADED, NULL);
     lv_obj_add_event_cb(s, claude_screen_event_cb, LV_EVENT_SCREEN_UNLOADED, NULL);
     if (!s_update_timer) s_update_timer = lv_timer_create(update_timer_cb, 1000, NULL);
-    claude_usage_t demo = {"更新：--", "每日费用限制", "--", 0,
-                           "Claude 模型周费用限制", "--", 0,
-                           "5 小时", 0, "1 周", "--", 0};
+    claude_usage_t demo = {0};   // valid=0 → "--" 占位，等固件拉取
     ui_claude_update(&demo);
     return s;
 }

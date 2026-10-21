@@ -7,19 +7,26 @@ typedef struct {
     char web_key[64];
     char weather_region[32];
     char claude_domain[96];
-    char claude_appid[64];
+    char claude_appid[128];   // sub2api refresh_token（rt_ 开头，一次性，设备自动轮换回写）
+    char codex_domain[96];    // claude-relay-service 域名（Codex 额度来源）
+    char codex_user[48];      // CRS 管理员账号：设备用它登录并自动续期 token
+    char codex_pass[64];
+    char codex_token[80];     // 可选：手动粘贴的管理员 token（无账号密码时使用，会过期）
     char host_ip[128];
     char xiaozhi_ota_url[128];
 } app_config_t;
 
 // 读取全部字段（缺失字段为空串）
 esp_err_t app_config_load(app_config_t *out);
-// 保存 4 个业务字段（保留 web_key 不动），成功后触发观察者
+// 保存业务字段（保留 web_key 不动），成功后触发观察者
 esp_err_t app_config_save(const app_config_t *in);
+// 仅回写 sub2api 轮换后的 refresh_token（不触发观察者，避免触发重新拉取）。
+// 会写 flash，必须在内部 RAM 栈的任务里调用。
+esp_err_t app_config_save_claude_token(const char *token);
 // 仅保存 web 管理密钥（设备 page11 用）。
 // 注意：不会触发观察者，只有 app_config_save 才触发。
 esp_err_t app_config_set_web_key(const char *key);
-// 注册“配置已保存”观察者（最多 4 个）。
+// 注册“配置已保存”观察者（最多 6 个）。
 // 必须在单线程初始化阶段调用：并发注册不是线程安全的。
 // 回调在 app_config_save 调用者的线程上同步执行（将来可能是后台/httpd 线程），
 // 因此回调必须轻量且线程安全（例如发一个 FreeRTOS 任务通知）；

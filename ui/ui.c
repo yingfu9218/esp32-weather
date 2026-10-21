@@ -10,6 +10,7 @@
 #include "pages/ui_page15_audiobook_list.h"
 #include "pages/ui_page16_audiobook_detail.h"
 #include "pages/ui_page17_audiobook_player.h"
+#include "pages/ui_page18_codex.h"
 #include "pages/ui_page1_menu.h"
 #include "pages/ui_page2_clock.h"
 #include "pages/ui_page3_forecast.h"
@@ -21,9 +22,9 @@
 #include "pages/ui_page9_host.h"
 #include "ui_battery.h"
 
-static lv_obj_t *s_screen[18];
-static const int s_parent[18] = {
-    0, 0, 1, 1, 1, 1, 5, 6, 5, 1, 5, 5, 1, 5, 5, 1, 15, 16
+static lv_obj_t *s_screen[19];
+static const int s_parent[19] = {
+    0, 0, 1, 1, 1, 1, 5, 6, 5, 1, 5, 5, 1, 5, 5, 1, 15, 16, 1
 };
 
 static void (*s_claude_active_cb)(bool active);
@@ -34,6 +35,16 @@ void ui_register_claude_active_cb(void (*cb)(bool active)) {
 
 void ui_claude_active_notify(bool active) {
     if (s_claude_active_cb) s_claude_active_cb(active);
+}
+
+static void (*s_codex_active_cb)(bool active);
+
+void ui_register_codex_active_cb(void (*cb)(bool active)) {
+    s_codex_active_cb = cb;
+}
+
+void ui_codex_active_notify(bool active) {
+    if (s_codex_active_cb) s_codex_active_cb(active);
 }
 
 static void (*s_host_active_cb)(bool active);
@@ -106,7 +117,11 @@ lv_obj_t *ui_screen_get(int page) {
         s_screen[17] = ui_page17_audiobook_player_create();
         ui_battery_attach(s_screen[17]);
     }
-    if (page < 1 || page > 17 || !s_screen[page]) return s_screen[1];
+    if (page == 18 && !s_screen[18]) {
+        s_screen[18] = ui_page18_codex_create();
+        ui_battery_attach(s_screen[18]);
+    }
+    if (page < 1 || page > 18 || !s_screen[page]) return s_screen[1];
     return s_screen[page];
 }
 

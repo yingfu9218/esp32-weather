@@ -32,6 +32,7 @@ lv_obj_t *ui_page1_menu_create(void) {
     ui_img(s, &icon_menu_claude, 246, 57);
     ui_img(s, &icon_menu_settings, 351, 57);
     ui_img(s, &icon_menu_host, 38, 203);
+    ui_img(s, &icon_menu_codex, 351, 203);
     ui_panel(s, 141, 203, 87, 87, 8, lv_color_hex(0x061A33), lv_color_hex(0x123A5D), 1);
     ui_img_size(s, &xiaozhi_robot_avatar, 160, 218, 49, 49);
     /* 有声书入口使用 LVGL 通用图形绘制，避免新增一张只用于菜单的位图。 */
@@ -48,6 +49,7 @@ lv_obj_t *ui_page1_menu_create(void) {
     ui_label(s, "主机监控", 39, 285, 83, &font_ui_16_700, C_TXT, LV_TEXT_ALIGN_CENTER);
     ui_label(s, "小智AI", 143, 285, 82, &font_ui_16_700, C_TXT, LV_TEXT_ALIGN_CENTER);
     ui_label(s, "有声书", 246, 285, 87, &font_ui_16_700, C_TXT, LV_TEXT_ALIGN_CENTER);
+    ui_label(s, "Codex消耗", 351, 285, 87, &font_ui_16_700, C_TXT, LV_TEXT_ALIGN_CENTER);
     ui_hotzone(s, 38, 57, 86, 116, entry_cb, (void *)(intptr_t)2);
     ui_hotzone(s, 141, 57, 87, 116, entry_cb, (void *)(intptr_t)3);
     ui_hotzone(s, 246, 57, 87, 128, entry_cb, (void *)(intptr_t)4);
@@ -55,5 +57,6 @@ lv_obj_t *ui_page1_menu_create(void) {
     ui_hotzone(s, 38, 203, 86, 100, entry_cb, (void *)(intptr_t)9);
     ui_hotzone(s, 141, 203, 87, 100, entry_cb, (void *)(intptr_t)12);
     ui_hotzone(s, 246, 203, 87, 100, entry_cb, (void *)(intptr_t)15);
+    ui_hotzone(s, 351, 203, 87, 100, entry_cb, (void *)(intptr_t)18);
     return s;
 }

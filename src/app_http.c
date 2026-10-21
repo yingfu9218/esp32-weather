@@ -116,6 +116,17 @@ esp_err_t app_http_fetch(const char *url, bool method_post,
                          const char *body,
                          char *out, size_t out_cap, size_t *out_len)
 {
+    return app_http_fetch_ex(url, method_post, header_name, header_value, body,
+                             out, out_cap, out_len, NULL);
+}
+
+esp_err_t app_http_fetch_ex(const char *url, bool method_post,
+                            const char *header_name, const char *header_value,
+                            const char *body,
+                            char *out, size_t out_cap, size_t *out_len,
+                            int *status_out)
+{
+    if (status_out) *status_out = 0;
     if (!url || !out || out_cap == 0) return ESP_ERR_INVALID_ARG;
     ESP_RETURN_ON_ERROR(ensure_http_lock(), TAG, "http lock");
     xSemaphoreTake(s_http_lock, portMAX_DELAY);
@@ -133,7 +144,8 @@ esp_err_t app_http_fetch(const char *url, bool method_post,
         .user_data = &acc,
         .timeout_ms = 10000,
         .crt_bundle_attach = esp_crt_bundle_attach,
-        .buffer_size = 2048,
+        .buffer_size = 2048,       // rx：sub2api 响应头里 CSP 很长
+        .buffer_size_tx = 1024,    // tx：默认 512 装不下 ~350 字符的 Bearer token
     };
     esp_http_client_handle_t cli = esp_http_client_init(&cfg);
     if (!cli) {
@@ -150,6 +162,7 @@ esp_err_t app_http_fetch(const char *url, bool method_post,
     esp_err_t err = esp_http_client_perform(cli);
     int status = esp_http_client_get_status_code(cli);
     esp_http_client_cleanup(cli);
+    if (status_out && err == ESP_OK) *status_out = status;
 
     if (err != ESP_OK) {
         ESP_LOGW(TAG, "%s: %s", url, esp_err_to_name(err));

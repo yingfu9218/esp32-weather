@@ -32,7 +32,7 @@ static esp_err_t read_body(httpd_req_t *req, char *buf, size_t cap)
 static bool key_matches(const char *candidate)
 {
     if (!candidate || candidate[0] == '\0') return false;
-    app_config_t cfg;
+    static app_config_t cfg;  // httpd 单线程串行处理；放静态区省栈
     if (app_config_load(&cfg) != ESP_OK) return false;
     if (cfg.web_key[0] == '\0') return false;  // 未设密钥 → 拒绝
     return strcmp(candidate, cfg.web_key) == 0;
@@ -77,12 +77,16 @@ static bool check_header_key(httpd_req_t *req)
 static esp_err_t config_get(httpd_req_t *req)
 {
     if (!check_header_key(req)) { httpd_resp_set_status(req, "401 Unauthorized"); httpd_resp_sendstr(req, "{}"); return ESP_OK; }
-    app_config_t cfg;
+    static app_config_t cfg;  // 含 512B token，放静态区省 httpd 任务栈（httpd 单线程串行处理）
     app_config_load(&cfg);
     cJSON *o = cJSON_CreateObject();
     cJSON_AddStringToObject(o, "weatherRegion", cfg.weather_region);
     cJSON_AddStringToObject(o, "claudeDomain", cfg.claude_domain);
     cJSON_AddStringToObject(o, "claudeAppId", cfg.claude_appid);
+    cJSON_AddStringToObject(o, "codexDomain", cfg.codex_domain);
+    cJSON_AddStringToObject(o, "codexUser", cfg.codex_user);
+    cJSON_AddStringToObject(o, "codexPass", cfg.codex_pass);
+    cJSON_AddStringToObject(o, "codexToken", cfg.codex_token);
     cJSON_AddStringToObject(o, "hostIp", cfg.host_ip);
     cJSON_AddStringToObject(o, "xiaozhiOtaUrl", cfg.xiaozhi_ota_url);
     char *txt = cJSON_PrintUnformatted(o);
@@ -112,11 +116,15 @@ static esp_err_t config_post(httpd_req_t *req)
     cJSON *root = cJSON_Parse(body);
     if (!root) { httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "bad json"); return ESP_OK; }
 
-    app_config_t cfg;
+    static app_config_t cfg;  // 同 config_get
     app_config_load(&cfg);  // 保留 web_key
     copy_json_str(root, "weatherRegion", cfg.weather_region, sizeof(cfg.weather_region));
     copy_json_str(root, "claudeDomain", cfg.claude_domain, sizeof(cfg.claude_domain));
     copy_json_str(root, "claudeAppId", cfg.claude_appid, sizeof(cfg.claude_appid));
+    copy_json_str(root, "codexDomain", cfg.codex_domain, sizeof(cfg.codex_domain));
+    copy_json_str(root, "codexUser", cfg.codex_user, sizeof(cfg.codex_user));
+    copy_json_str(root, "codexPass", cfg.codex_pass, sizeof(cfg.codex_pass));
+    copy_json_str(root, "codexToken", cfg.codex_token, sizeof(cfg.codex_token));
     copy_json_str(root, "hostIp", cfg.host_ip, sizeof(cfg.host_ip));
     copy_json_str(root, "xiaozhiOtaUrl", cfg.xiaozhi_ota_url, sizeof(cfg.xiaozhi_ota_url));
     cJSON_Delete(root);
@@ -132,6 +140,8 @@ esp_err_t app_httpd_start(void)
 {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.server_port = 8080;
+    // 默认 4KB：配置保存路径（body[1024] + NVS + 观察者回调）会溢出重启
+    config.stack_size = 6144;
     config.lru_purge_enable = true;
     httpd_handle_t server = NULL;
     ESP_RETURN_ON_ERROR(httpd_start(&server, &config), TAG, "httpd_start");

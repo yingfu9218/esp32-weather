@@ -146,13 +146,33 @@ button:active {
     </div>
 
     <div class="form-item">
-      <label>Claude code 中转域名</label>
+      <label>Claude code 中转域名（sub2api）</label>
       <input type="text" id="claudeDomain" placeholder="例如：https://api.example.com" />
     </div>
 
     <div class="form-item">
-      <label>Claude code 中转 appid</label>
-      <input type="text" id="claudeAppId" placeholder="请输入 appid" />
+      <label>Claude code 中转 refresh_token（登录接口返回，rt_ 开头；设备会自动续期）</label>
+      <input type="text" id="claudeAppId" placeholder="rt_...（只需填一次）" />
+    </div>
+
+    <div class="form-item">
+      <label>Codex 中转域名（claude-relay-service）</label>
+      <input type="text" id="codexDomain" placeholder="例如：https://crs.example.com" />
+    </div>
+
+    <div class="form-item">
+      <label>Codex 中转管理员账号（设备用它自动登录续期）</label>
+      <input type="text" id="codexUser" placeholder="管理员用户名" />
+    </div>
+
+    <div class="form-item">
+      <label>Codex 中转管理员密码</label>
+      <input type="password" id="codexPass" placeholder="管理员密码" />
+    </div>
+
+    <div class="form-item">
+      <label>Codex 管理员 token（可选，仅无账号密码时填；会过期）</label>
+      <input type="text" id="codexToken" placeholder="登录后的 Bearer token" />
     </div>
 
     <div class="form-item">
@@ -197,6 +217,10 @@ async function loadConfig() {
     document.getElementById("weatherRegion").value = s.weatherRegion || "";
     document.getElementById("claudeDomain").value = s.claudeDomain || "";
     document.getElementById("claudeAppId").value = s.claudeAppId || "";
+    document.getElementById("codexDomain").value = s.codexDomain || "";
+    document.getElementById("codexUser").value = s.codexUser || "";
+    document.getElementById("codexPass").value = s.codexPass || "";
+    document.getElementById("codexToken").value = s.codexToken || "";
     document.getElementById("hostIp").value = s.hostIp || "";
     document.getElementById("xiaozhiOtaUrl").value = s.xiaozhiOtaUrl || "";
   } catch (e) {}
@@ -207,6 +231,10 @@ async function saveSettings() {
     weatherRegion: document.getElementById("weatherRegion").value.trim(),
     claudeDomain: document.getElementById("claudeDomain").value.trim(),
     claudeAppId: document.getElementById("claudeAppId").value.trim(),
+    codexDomain: document.getElementById("codexDomain").value.trim(),
+    codexUser: document.getElementById("codexUser").value.trim(),
+    codexPass: document.getElementById("codexPass").value,
+    codexToken: document.getElementById("codexToken").value.trim(),
     hostIp: document.getElementById("hostIp").value.trim(),
     xiaozhiOtaUrl: document.getElementById("xiaozhiOtaUrl").value.trim()
   };

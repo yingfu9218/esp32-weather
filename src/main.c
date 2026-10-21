@@ -13,6 +13,7 @@
 #include "app_audiobook.h"
 #include "app_weather.h"
 #include "app_claude.h"
+#include "app_codex.h"
 #include "app_host_monitor.h"
 #include "bsp_audio.h"
 #include "app_opus.h"
@@ -113,6 +114,10 @@ void app_main(void)
     esp_err_t claude_ret = app_claude_init();
     if (claude_ret != ESP_OK) {
         ESP_LOGE(TAG, "claude init failed: %s", esp_err_to_name(claude_ret));
+    }
+    esp_err_t codex_ret = app_codex_init();
+    if (codex_ret != ESP_OK) {
+        ESP_LOGE(TAG, "codex init failed: %s", esp_err_to_name(codex_ret));
     }
     esp_err_t host_monitor_ret = app_host_monitor_init();
     if (host_monitor_ret != ESP_OK) {

@@ -13,4 +13,11 @@ esp_err_t app_http_fetch(const char *url, bool method_post,
                          const char *body,
                          char *out, size_t out_cap, size_t *out_len);
 
+// 同 app_http_fetch，额外返回 HTTP 状态码（传输层失败时为 0）。status_out 可为 NULL。
+esp_err_t app_http_fetch_ex(const char *url, bool method_post,
+                            const char *header_name, const char *header_value,
+                            const char *body,
+                            char *out, size_t out_cap, size_t *out_len,
+                            int *status_out);
+
 #endif
