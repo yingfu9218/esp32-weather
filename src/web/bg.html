@@ -185,6 +185,13 @@ button:active {
       <input type="text" id="xiaozhiOtaUrl" placeholder="例如：http://192.168.1.100:8003/xiaozhi/ota/" />
     </div>
 
+    <div class="form-item">
+      <label style="display:flex;align-items:center;gap:8px;">
+        <input type="checkbox" id="wakeEnabled" style="width:auto;" />
+        启用语音"你好小智"唤醒（关闭后不再监听，可省电）
+      </label>
+    </div>
+
     <button onclick="saveSettings()">保存</button>
   </div>
 </div>
@@ -223,6 +230,7 @@ async function loadConfig() {
     document.getElementById("codexToken").value = s.codexToken || "";
     document.getElementById("hostIp").value = s.hostIp || "";
     document.getElementById("xiaozhiOtaUrl").value = s.xiaozhiOtaUrl || "";
+    document.getElementById("wakeEnabled").checked = s.wakeEnabled !== false;
   } catch (e) {}
 }
 
@@ -236,7 +244,8 @@ async function saveSettings() {
     codexPass: document.getElementById("codexPass").value,
     codexToken: document.getElementById("codexToken").value.trim(),
     hostIp: document.getElementById("hostIp").value.trim(),
-    xiaozhiOtaUrl: document.getElementById("xiaozhiOtaUrl").value.trim()
+    xiaozhiOtaUrl: document.getElementById("xiaozhiOtaUrl").value.trim(),
+    wakeEnabled: document.getElementById("wakeEnabled").checked
   };
   try {
     const r = await fetch("/api/config", {

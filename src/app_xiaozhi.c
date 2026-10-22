@@ -747,24 +747,27 @@ void app_xiaozhi_release(void)
 }
 
 static volatile bool s_wake_paused;   /* 节能息屏：置 true 让 wake_task 自行 release mic+模型 */
+static volatile bool s_wake_enabled = true; /* Web 开关：false 时不监听、释放模型 */
 static volatile bool s_wake_audio_busy; /* 本地音频播放：避免 WakeNet 抢占解码 CPU */
 
 bool app_xiaozhi_wake_is_allowed(void)
 {
     return s_initialized && s_ws_ready && !s_activating && !s_recording &&
            !s_tts_playing && s_state == XIAOZHI_STATE_IDLE && !s_wake_paused &&
-           !s_wake_audio_busy;
+           !s_wake_audio_busy && s_wake_enabled;
 }
 
 /* 节能息屏或长时间本地音频播放时才释放模型；普通一轮录音/TTS 期间只暂停
  * 麦克风，避免每轮聊天反复 create/destroy WakeNet 导致堆碎片。 */
 bool app_xiaozhi_wake_runtime_should_release(void)
 {
-    return s_wake_paused || s_wake_audio_busy;
+    return s_wake_paused || s_wake_audio_busy || !s_wake_enabled;
 }
 
 /* 节能服务调用：息屏时停唤醒词（wake_task 下轮自行 release，零竞态），
  * 唤醒时恢复（wake_task 下轮自行 wake_runtime_init + mic_start，失败有重试）。*/
+void app_xiaozhi_wake_set_enabled(bool enabled) { s_wake_enabled = enabled; }
+bool app_xiaozhi_wake_get_enabled(void) { return s_wake_enabled; }
 void app_xiaozhi_wake_pause(void)  { s_wake_paused = true; }
 void app_xiaozhi_wake_resume(void) { s_wake_paused = false; }
 

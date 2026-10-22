@@ -52,4 +52,8 @@ esp_err_t app_config_save_volume(int level);
 esp_err_t app_config_load_powersave(int *enabled, int *battery_only, int *minutes);
 esp_err_t app_config_save_powersave(int enabled, int battery_only, int minutes);
 
+// "你好小智"语音唤醒开关（独立保存，不触发观察者）。未存过时保持调用方默认值。
+esp_err_t app_config_load_wake_enabled(int *enabled);
+esp_err_t app_config_save_wake_enabled(int enabled);
+
 #endif

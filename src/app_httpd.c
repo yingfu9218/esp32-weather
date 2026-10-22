@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "app_config.h"
+#include "app_xiaozhi.h"
 #include "cJSON.h"
 #include "esp_check.h"
 #include "esp_http_server.h"
@@ -89,6 +90,7 @@ static esp_err_t config_get(httpd_req_t *req)
     cJSON_AddStringToObject(o, "codexToken", cfg.codex_token);
     cJSON_AddStringToObject(o, "hostIp", cfg.host_ip);
     cJSON_AddStringToObject(o, "xiaozhiOtaUrl", cfg.xiaozhi_ota_url);
+    cJSON_AddBoolToObject(o, "wakeEnabled", app_xiaozhi_wake_get_enabled());
     char *txt = cJSON_PrintUnformatted(o);
     httpd_resp_set_type(req, "application/json");
     httpd_resp_sendstr(req, txt);
@@ -127,9 +129,16 @@ static esp_err_t config_post(httpd_req_t *req)
     copy_json_str(root, "codexToken", cfg.codex_token, sizeof(cfg.codex_token));
     copy_json_str(root, "hostIp", cfg.host_ip, sizeof(cfg.host_ip));
     copy_json_str(root, "xiaozhiOtaUrl", cfg.xiaozhi_ota_url, sizeof(cfg.xiaozhi_ota_url));
+    const cJSON *we = cJSON_GetObjectItem(root, "wakeEnabled");
+    bool wake_set = we && cJSON_IsBool(we);
+    bool wake_en = wake_set && cJSON_IsTrue(we);
     cJSON_Delete(root);
 
     esp_err_t err = app_config_save(&cfg);
+    if (err == ESP_OK && wake_set) {
+        err = app_config_save_wake_enabled(wake_en);
+        if (err == ESP_OK) app_xiaozhi_wake_set_enabled(wake_en);
+    }
     ESP_LOGI(TAG, "POST /api/config -> %s", err == ESP_OK ? "ok" : esp_err_to_name(err));
     httpd_resp_set_type(req, "application/json");
     httpd_resp_sendstr(req, err == ESP_OK ? "{\"ok\":true}" : "{\"ok\":false}");

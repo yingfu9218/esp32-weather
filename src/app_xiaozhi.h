@@ -14,6 +14,8 @@ void app_xiaozhi_press(void);       // 开始说话（IO1 或图标）
 void app_xiaozhi_release(void);     // 结束说话
 bool app_xiaozhi_wake_is_allowed(void);
 bool app_xiaozhi_wake_runtime_should_release(void);
+void app_xiaozhi_wake_set_enabled(bool enabled); /* Web 设置：语音唤醒总开关 */
+bool app_xiaozhi_wake_get_enabled(void);
 void app_xiaozhi_wake_pause(void);    /* 节能息屏：停唤醒词（按键唤醒） */
 void app_xiaozhi_wake_resume(void);   /* 唤醒恢复：重启唤醒词 */
 void app_xiaozhi_set_suspended(bool suspended); /* 节能息屏：断开/恢复 ws（RF 静默） */

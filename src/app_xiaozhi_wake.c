@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "app_config.h"
 #include "app_xiaozhi.h"
 #include "bsp_audio.h"
 #include "esp_attr.h"
@@ -260,6 +261,11 @@ static void wake_task(void *arg)
 esp_err_t app_xiaozhi_wake_init(void)
 {
     if (s_initialized) return ESP_OK;
+
+    int wake_en = 1;
+    app_config_load_wake_enabled(&wake_en);
+    app_xiaozhi_wake_set_enabled(wake_en != 0);
+    ESP_LOGI(TAG, "wake word enabled=%d", wake_en);
 
     s_wake_task = xTaskCreateStaticPinnedToCore(wake_task, "xz_wake",
                                                 WAKE_TASK_STACK_BYTES, NULL, 4,
