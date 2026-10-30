@@ -146,13 +146,8 @@ button:active {
     </div>
 
     <div class="form-item">
-      <label>Claude code 中转域名（sub2api）</label>
-      <input type="text" id="claudeDomain" placeholder="例如：https://api.example.com" />
-    </div>
-
-    <div class="form-item">
-      <label>Claude code 中转 refresh_token（登录接口返回，rt_ 开头；设备会自动续期）</label>
-      <input type="text" id="claudeAppId" placeholder="rt_...（只需填一次）" />
+      <label>Claude 额度接口地址（claudeapi.py）</label>
+      <input type="text" id="claudeDomain" placeholder="例如：http://192.168.1.10:8787" />
     </div>
 
     <div class="form-item">
@@ -223,7 +218,6 @@ async function loadConfig() {
     const s = await r.json();
     document.getElementById("weatherRegion").value = s.weatherRegion || "";
     document.getElementById("claudeDomain").value = s.claudeDomain || "";
-    document.getElementById("claudeAppId").value = s.claudeAppId || "";
     document.getElementById("codexDomain").value = s.codexDomain || "";
     document.getElementById("codexUser").value = s.codexUser || "";
     document.getElementById("codexPass").value = s.codexPass || "";
@@ -238,7 +232,6 @@ async function saveSettings() {
   const body = {
     weatherRegion: document.getElementById("weatherRegion").value.trim(),
     claudeDomain: document.getElementById("claudeDomain").value.trim(),
-    claudeAppId: document.getElementById("claudeAppId").value.trim(),
     codexDomain: document.getElementById("codexDomain").value.trim(),
     codexUser: document.getElementById("codexUser").value.trim(),
     codexPass: document.getElementById("codexPass").value,

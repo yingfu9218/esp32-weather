@@ -144,7 +144,7 @@ esp_err_t app_http_fetch_ex(const char *url, bool method_post,
         .user_data = &acc,
         .timeout_ms = 10000,
         .crt_bundle_attach = esp_crt_bundle_attach,
-        .buffer_size = 2048,       // rx：sub2api 响应头里 CSP 很长
+        .buffer_size = 2048,       // rx：部分服务响应头很长（如 CSP）
         .buffer_size_tx = 1024,    // tx：默认 512 装不下 ~350 字符的 Bearer token
     };
     esp_http_client_handle_t cli = esp_http_client_init(&cfg);

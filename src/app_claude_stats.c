@@ -36,33 +36,16 @@ long long app_claude_parse_iso8601(const char *s)
     return days_from_civil(Y, M, D) * 86400LL + h * 3600LL + m * 60LL + sec - off;
 }
 
-// 数值字段；缺失/null 返回 0 且 *found 不置位。
-static double num(const cJSON *o, const char *k, int *found)
+static int window(const cJSON *root, const char *key, double *remain, long long *reset_at)
 {
-    const cJSON *it = cJSON_GetObjectItem(o, k);
-    if (cJSON_IsNumber(it)) {
-        *found = 1;
-        return it->valuedouble;
-    }
-    return 0.0;
-}
-
-static long long ts(const cJSON *o, const char *k)
-{
-    const cJSON *it = cJSON_GetObjectItem(o, k);
-    return cJSON_IsString(it) ? app_claude_parse_iso8601(it->valuestring) : 0;
-}
-
-// 优先选 anthropic 分组的 key（Claude Code），没有则退回第一个。
-static const cJSON *pick_item(const cJSON *items)
-{
-    const cJSON *it = NULL;
-    cJSON_ArrayForEach(it, items) {
-        const cJSON *g = cJSON_GetObjectItem(it, "group");
-        const cJSON *pf = cJSON_IsObject(g) ? cJSON_GetObjectItem(g, "platform") : NULL;
-        if (cJSON_IsString(pf) && strcmp(pf->valuestring, "anthropic") == 0) return it;
-    }
-    return cJSON_GetArrayItem(items, 0);
+    const cJSON *w = cJSON_GetObjectItem(root, key);
+    if (!cJSON_IsObject(w)) return 0;
+    const cJSON *r = cJSON_GetObjectItem(w, "remaining_pct");
+    if (!cJSON_IsNumber(r)) return 0;
+    *remain = r->valuedouble;
+    const cJSON *t = cJSON_GetObjectItem(w, "resets_at");
+    *reset_at = cJSON_IsNumber(t) ? (long long)t->valuedouble : 0;
+    return 1;
 }
 
 int app_claude_parse_usage_json(const char *json, app_claude_stats_t *out)
@@ -70,29 +53,17 @@ int app_claude_parse_usage_json(const char *json, app_claude_stats_t *out)
     if (!json || !out) return 0;
     cJSON *root = cJSON_Parse(json);
     if (!root) return 0;
-
-    const cJSON *data = cJSON_GetObjectItem(root, "data");
-    const cJSON *items = cJSON_IsObject(data) ? cJSON_GetObjectItem(data, "items") : NULL;
-    const cJSON *it = cJSON_IsArray(items) ? pick_item(items) : NULL;
-    if (!cJSON_IsObject(it)) {
+    const cJSON *ok = cJSON_GetObjectItem(root, "ok");
+    if (!cJSON_IsTrue(ok)) {
         cJSON_Delete(root);
         return 0;
     }
-
-    int found = 0;
     app_claude_stats_t s;
     memset(&s, 0, sizeof(s));
-    s.usage_5h = num(it, "usage_5h", &found);
-    s.usage_1d = num(it, "usage_1d", &found);
-    s.usage_7d = num(it, "usage_7d", &found);
-    s.limit_5h = num(it, "rate_limit_5h", &found);
-    s.limit_1d = num(it, "rate_limit_1d", &found);
-    s.limit_7d = num(it, "rate_limit_7d", &found);
-    s.reset_5h_at = ts(it, "reset_5h_at");
-    s.reset_7d_at = ts(it, "reset_7d_at");
+    s.have_5h = window(root, "five_hour", &s.remain_5h_pct, &s.reset_5h_at);
+    s.have_7d = window(root, "seven_day", &s.remain_7d_pct, &s.reset_7d_at);
     cJSON_Delete(root);
-
-    if (!found) return 0;
+    if (!s.have_5h && !s.have_7d) return 0;
     *out = s;
     return 1;
 }

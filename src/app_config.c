@@ -15,7 +15,6 @@
 #define K_WEB_KEY "web_key"
 #define K_REGION "region"
 #define K_DOMAIN "claude_dom"
-#define K_APPID "claude_app"
 #define K_CX_DOM "codex_dom"
 #define K_CX_USR "codex_usr"
 #define K_CX_PWD "codex_pwd"
@@ -78,7 +77,6 @@ esp_err_t app_config_load(app_config_t *out)
     load_str(h, K_WEB_KEY, out->web_key, sizeof(out->web_key));
     load_str(h, K_REGION, out->weather_region, sizeof(out->weather_region));
     load_str(h, K_DOMAIN, out->claude_domain, sizeof(out->claude_domain));
-    load_str(h, K_APPID, out->claude_appid, sizeof(out->claude_appid));
     load_str(h, K_CX_DOM, out->codex_domain, sizeof(out->codex_domain));
     load_str(h, K_CX_USR, out->codex_user, sizeof(out->codex_user));
     load_str(h, K_CX_PWD, out->codex_pass, sizeof(out->codex_pass));
@@ -105,7 +103,6 @@ esp_err_t app_config_save(const app_config_t *in)
     ESP_RETURN_ON_ERROR(nvs_open(CFG_NS, NVS_READWRITE, &h), TAG, "open");
     esp_err_t err = nvs_set_str(h, K_REGION, in->weather_region);
     if (err == ESP_OK) err = nvs_set_str(h, K_DOMAIN, in->claude_domain);
-    if (err == ESP_OK) err = nvs_set_str(h, K_APPID, in->claude_appid);
     if (err == ESP_OK) err = nvs_set_str(h, K_CX_DOM, in->codex_domain);
     if (err == ESP_OK) err = nvs_set_str(h, K_CX_USR, in->codex_user);
     if (err == ESP_OK) err = nvs_set_str(h, K_CX_PWD, in->codex_pass);
@@ -115,25 +112,13 @@ esp_err_t app_config_save(const app_config_t *in)
     if (err == ESP_OK) err = nvs_commit(h);
     nvs_close(h);
     if (err == ESP_OK) {
-        ESP_LOGI(TAG, "saved config: region='%s' domain='%s' appid_len=%u codex='%s' user_len=%u host='%s'",
-                 in->weather_region, in->claude_domain,
-                 (unsigned)strlen(in->claude_appid), in->codex_domain,
+        ESP_LOGI(TAG, "saved config: region='%s' claude='%s' codex='%s' user_len=%u host='%s'",
+                 in->weather_region, in->claude_domain, in->codex_domain,
                  (unsigned)strlen(in->codex_user), in->host_ip);
         notify_observers();
     } else {
         ESP_LOGW(TAG, "save config failed: %s", esp_err_to_name(err));
     }
-    return err;
-}
-
-esp_err_t app_config_save_claude_token(const char *token)
-{
-    ESP_RETURN_ON_ERROR(ensure_nvs(), TAG, "nvs");
-    nvs_handle_t h = 0;
-    ESP_RETURN_ON_ERROR(nvs_open(CFG_NS, NVS_READWRITE, &h), TAG, "open");
-    esp_err_t err = nvs_set_str(h, K_APPID, token ? token : "");
-    if (err == ESP_OK) err = nvs_commit(h);
-    nvs_close(h);
     return err;
 }
 
