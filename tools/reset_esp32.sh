@@ -4,7 +4,7 @@
 set -euo pipefail
 
 # 默认串口从 platformio.ini 读取，可用参数或环境变量覆盖
-PORT="${1:-${ESP_PORT:-/dev/cu.usbmodem311401}}"
+PORT="${1:-${ESP_PORT:-/dev/cu.usbmodem312201}}"
 
 if [[ ! -e "$PORT" ]]; then
   echo "错误：串口 $PORT 不存在，请确认设备已连接" >&2

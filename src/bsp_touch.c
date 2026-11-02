@@ -58,6 +58,8 @@ esp_err_t bsp_touch_init(void)
     vTaskDelay(pdMS_TO_TICKS(20));
     gpio_set_level(TOUCH_PIN_RST, 1);
     vTaskDelay(pdMS_TO_TICKS(200));
+    /* light-sleep 期间保持 RST 高电平，防 CONFIG_PM_SLP_DISABLE_GPIO 浮空导致触摸芯片复位。*/
+    gpio_sleep_sel_dis(TOUCH_PIN_RST);
 
     i2c_config_t conf = {
         .mode = I2C_MODE_MASTER,

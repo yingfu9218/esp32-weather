@@ -218,13 +218,23 @@ static void exit_low_power(void)
     ESP_LOGI(TAG, "exit low-power");
 
     pm_allow_lowpower(false);        /* 0. 先钉死满速禁休眠，再恢复各外设（避免恢复期被降频/休眠打断）*/
-    lvgl_port_resume();              /* 1. 开面板 + 恢复 LVGL task（先刷一帧再点亮）*/
+    lvgl_port_resume();              /* 1. 重初始化面板 + 刷整帧 + 开显示（期间背光被压灭）*/
+    if (app_brightness_screen_is_on()) {
+        app_brightness_screen_on();  /*    画面就绪后再渐亮背光（幂等，按当前亮度）*/
+    }
     app_time_set_paused(false);      /* 2. 恢复时钟（notify 立即刷，亮屏即是准点）*/
     app_aht20_set_paused(false);     /* 3. 恢复温湿度 */
-    app_weather_set_paused(false);   /* 4. 恢复天气（内部 notify 立即重抓）*/
-    app_wifi_set_powersave(false);   /* 5. PS_NONE */
+
+    /* 错峰：背光渐亮+面板上电已在拉电流，WiFi 退省电、天气 HTTPS 重抓、ws TLS 重连
+     * 都是 100mA 级的突发。同一毫秒叠加会把电池内阻大/电量低的供电拉穿 brownout
+     * 阈值，表现为唤醒后白屏（面板未重初始化而背光已亮）+ USB 掉线的复位循环，
+     * 只能拔电恢复。分三批、每批间隔 400ms，让电压在前一批后先回稳。*/
+    vTaskDelay(pdMS_TO_TICKS(400));
+    app_wifi_set_powersave(false);   /* 4. PS_NONE */
+    vTaskDelay(pdMS_TO_TICKS(400));
+    app_weather_set_paused(false);   /* 5. 恢复天气（内部 notify 立即重抓）*/
     app_xiaozhi_set_suspended(false);/* 6. 重连小智 ws（直连端点，亚秒~3s 恢复）*/
-    app_xiaozhi_wake_resume();       /* 7. 恢复唤醒词（wake_task 异步 mic_start，失败有重试）*/
+    app_xiaozhi_wake_resume();       /* 7. 恢复唤醒词（wake_task 内部再晚 500ms 建模型）*/
 }
 
 static void powersave_task(void *arg)

@@ -3,6 +3,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "bsp_backlight.h"
 #include "bsp_display.h"
 #include "bsp_touch.h"
 #include "esp_check.h"
@@ -71,11 +72,19 @@ void lvgl_port_suspend(void)
 
 void lvgl_port_resume(void)
 {
-    /* 唤醒：恢复 LVGL 满速并开面板。息屏空转只有 1Hz，GRAM 里可能是最多 1 秒前的
-     * 旧帧——开面板前先跑一轮 lv_timer_handler 把积压的 async/timer 排空并刷出
-     * 最新帧（持锁调用，与 lvgl_task 串行，安全），保证亮屏第一眼就是新画面。*/
+    /* 唤醒：恢复 LVGL 满速并开面板。
+     * 先重做一遍面板硬复位+初始化：息屏期间芯片反复进出 light-sleep，面板状态
+     * 不可信（曾因 RST 浮空被复位，唤醒后 DISPON 只剩白屏）。引脚已在
+     * bsp_display 里钉住，这里是兜底——不论面板丢了什么状态，唤醒都能自愈。
+     * 复位会清空 GRAM，所以整屏 invalidate 后跑一轮 lv_timer_handler 重绘整帧，
+     * 最后才 DISPON，保证亮屏第一眼就是完整新画面。持锁调用，与 lvgl_task 串行。
+     * 耗时约 150ms（SLPOUT 等待为主），远低于 5s 任务看门狗。*/
     lvgl_port_lock();
     s_suspended = false;
+    bsp_backlight_off();   /* 按键已开始渐亮背光；复位期间面板是白的，先压灭，由调用方画好后再点亮 */
+    esp_err_t err = bsp_display_reinit(s_panel);
+    if (err != ESP_OK) ESP_LOGE(TAG, "panel reinit failed: %s", esp_err_to_name(err));
+    lv_obj_invalidate(lv_screen_active());
     lv_timer_handler();
     esp_lcd_panel_disp_on_off(s_panel, true);
     lvgl_port_unlock();

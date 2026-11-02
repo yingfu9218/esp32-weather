@@ -3,6 +3,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "driver/gpio.h"
 #include "driver/ledc.h"
 #include "esp_check.h"
 #include "esp_log.h"
@@ -95,6 +96,9 @@ esp_err_t bsp_backlight_init(void)
         .hpoint = 0,
     };
     ESP_RETURN_ON_ERROR(ledc_channel_config(&channel), TAG, "ledc channel config failed");
+    /* light-sleep 期间保持 LEDC 输出（CONFIG_PM_SLP_DISABLE_GPIO 默认会把引脚浮空，
+     * 背光驱动输入悬空可能微亮/闪烁）。息屏时占空比为 0，保持即为常灭。*/
+    gpio_sleep_sel_dis(BL_PIN);
 
     /* 装 fade 服务供 bsp_backlight_ramp 用；失败不致命，ramp 自动退化为瞬时。*/
     s_fade_ready = (ledc_fade_func_install(0) == ESP_OK);

@@ -11,4 +11,7 @@
 esp_err_t bsp_display_init(esp_lcd_panel_handle_t *out_panel,
                            esp_lcd_panel_io_handle_t *out_io);
 
+/* 重新硬复位并初始化面板（不开显示）。息屏唤醒时用，GRAM 内容会丢失。*/
+esp_err_t bsp_display_reinit(esp_lcd_panel_handle_t panel);
+
 #endif
