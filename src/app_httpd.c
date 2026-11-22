@@ -83,6 +83,7 @@ static esp_err_t config_get(httpd_req_t *req)
     cJSON *o = cJSON_CreateObject();
     cJSON_AddStringToObject(o, "weatherRegion", cfg.weather_region);
     cJSON_AddStringToObject(o, "claudeDomain", cfg.claude_domain);
+    cJSON_AddStringToObject(o, "antigravityDomain", cfg.antigravity_domain);
     cJSON_AddStringToObject(o, "codexDomain", cfg.codex_domain);
     cJSON_AddStringToObject(o, "codexUser", cfg.codex_user);
     cJSON_AddStringToObject(o, "codexPass", cfg.codex_pass);
@@ -121,6 +122,7 @@ static esp_err_t config_post(httpd_req_t *req)
     app_config_load(&cfg);  // 保留 web_key
     copy_json_str(root, "weatherRegion", cfg.weather_region, sizeof(cfg.weather_region));
     copy_json_str(root, "claudeDomain", cfg.claude_domain, sizeof(cfg.claude_domain));
+    copy_json_str(root, "antigravityDomain", cfg.antigravity_domain, sizeof(cfg.antigravity_domain));
     copy_json_str(root, "codexDomain", cfg.codex_domain, sizeof(cfg.codex_domain));
     copy_json_str(root, "codexUser", cfg.codex_user, sizeof(cfg.codex_user));
     copy_json_str(root, "codexPass", cfg.codex_pass, sizeof(cfg.codex_pass));

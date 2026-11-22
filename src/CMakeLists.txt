@@ -28,11 +28,12 @@ idf_component_register(
         "app_httpd.c"
         "app_time.c"
         "app_volume.c"
-        "app_audiobook.cpp"
         "app_http.c"
         "app_weather.c"
         "app_claude.c"
         "app_claude_stats.c"
+        "app_antigravity.c"
+        "app_antigravity_stats.c"
         "app_codex.c"
         "app_codex_stats.c"
         "app_host_monitor.c"
@@ -62,11 +63,8 @@ idf_component_register(
         esp-tls
         mbedtls
         json
-        fatfs
-        sdmmc
         nvs_flash
         esp_websocket_client
-        esp_audio_codec
         esp-opus
         esp-sr
         lvgl

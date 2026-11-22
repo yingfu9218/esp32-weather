@@ -64,6 +64,24 @@ typedef struct {
 } codex_usage_t;
 void ui_codex_update(const codex_usage_t *d);
 
+// Antigravity 额度（claudeapi/antigravityapi.py）：
+// Gemini Models (5h/1w)、Claude & GPT (5h/1w)、Gemini 4 Argon (1w)。
+typedef struct {
+    int valid;
+    int remain_pct;
+    long long reset_at;
+} agy_bucket_t;
+
+typedef struct {
+    int valid;
+    agy_bucket_t gemini_5h;
+    agy_bucket_t gemini_7d;
+    agy_bucket_t claude_5h;
+    agy_bucket_t claude_7d;
+    agy_bucket_t argon_7d;
+} antigravity_usage_t;
+void ui_antigravity_update(const antigravity_usage_t *d);
+
 typedef struct {
     char ssid[33];
     int locked;

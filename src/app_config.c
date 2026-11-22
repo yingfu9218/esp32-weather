@@ -15,6 +15,7 @@
 #define K_WEB_KEY "web_key"
 #define K_REGION "region"
 #define K_DOMAIN "claude_dom"
+#define K_AGY_DOM "agy_dom"
 #define K_CX_DOM "codex_dom"
 #define K_CX_USR "codex_usr"
 #define K_CX_PWD "codex_pwd"
@@ -29,7 +30,7 @@
 #define K_XZ_WAKE "xz_wake_en"
 #define K_PS_BAT "ps_bat"
 #define K_PS_MIN "ps_min"
-#define CFG_MAX_OBSERVERS 6
+#define CFG_MAX_OBSERVERS 8
 
 static const char *TAG = "app_config";
 static bool s_nvs_ready;
@@ -77,6 +78,7 @@ esp_err_t app_config_load(app_config_t *out)
     load_str(h, K_WEB_KEY, out->web_key, sizeof(out->web_key));
     load_str(h, K_REGION, out->weather_region, sizeof(out->weather_region));
     load_str(h, K_DOMAIN, out->claude_domain, sizeof(out->claude_domain));
+    load_str(h, K_AGY_DOM, out->antigravity_domain, sizeof(out->antigravity_domain));
     load_str(h, K_CX_DOM, out->codex_domain, sizeof(out->codex_domain));
     load_str(h, K_CX_USR, out->codex_user, sizeof(out->codex_user));
     load_str(h, K_CX_PWD, out->codex_pass, sizeof(out->codex_pass));
@@ -103,6 +105,7 @@ esp_err_t app_config_save(const app_config_t *in)
     ESP_RETURN_ON_ERROR(nvs_open(CFG_NS, NVS_READWRITE, &h), TAG, "open");
     esp_err_t err = nvs_set_str(h, K_REGION, in->weather_region);
     if (err == ESP_OK) err = nvs_set_str(h, K_DOMAIN, in->claude_domain);
+    if (err == ESP_OK) err = nvs_set_str(h, K_AGY_DOM, in->antigravity_domain);
     if (err == ESP_OK) err = nvs_set_str(h, K_CX_DOM, in->codex_domain);
     if (err == ESP_OK) err = nvs_set_str(h, K_CX_USR, in->codex_user);
     if (err == ESP_OK) err = nvs_set_str(h, K_CX_PWD, in->codex_pass);

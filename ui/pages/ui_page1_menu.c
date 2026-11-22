@@ -35,12 +35,24 @@ lv_obj_t *ui_page1_menu_create(void) {
     ui_img(s, &icon_menu_codex, 351, 203);
     ui_panel(s, 141, 203, 87, 87, 8, lv_color_hex(0x061A33), lv_color_hex(0x123A5D), 1);
     ui_img_size(s, &xiaozhi_robot_avatar, 160, 218, 49, 49);
-    /* 有声书入口使用 LVGL 通用图形绘制，避免新增一张只用于菜单的位图。 */
+    /* Antigravity 入口使用 LVGL 通用图形绘制，避免新增位图资源。 */
     ui_panel(s, 246, 203, 87, 87, 8, lv_color_hex(0x061A33), lv_color_hex(0x123A5D), 1);
-    ui_panel(s, 268, 220, 12, 50, 4, lv_color_hex(0x25F4FF), lv_color_hex(0x25F4FF), 0);
-    ui_panel(s, 279, 220, 34, 50, 5, lv_color_hex(0x0B2038), lv_color_hex(0x70E6FF), 2);
-    ui_panel(s, 287, 235, 18, 3, 1, lv_color_hex(0xCAD5E4), lv_color_hex(0), 0);
-    ui_panel(s, 287, 245, 14, 3, 1, lv_color_hex(0x8295AF), lv_color_hex(0), 0);
+    {
+        lv_obj_t *arc = lv_arc_create(s);
+        lv_obj_remove_style_all(arc);
+        lv_obj_set_pos(arc, 263, 220);
+        lv_obj_set_size(arc, 53, 53);
+        lv_arc_set_bg_angles(arc, 0, 360);
+        lv_arc_set_angles(arc, 205, 115);
+        lv_obj_set_style_arc_width(arc, 4, LV_PART_MAIN);
+        lv_obj_set_style_arc_color(arc, lv_color_hex(0x17385B), LV_PART_MAIN);
+        lv_obj_set_style_arc_opa(arc, LV_OPA_COVER, LV_PART_MAIN);
+        lv_obj_set_style_arc_width(arc, 4, LV_PART_INDICATOR);
+        lv_obj_set_style_arc_color(arc, lv_color_hex(0x38BDF8), LV_PART_INDICATOR);
+        lv_obj_set_style_arc_opa(arc, LV_OPA_COVER, LV_PART_INDICATOR);
+        lv_obj_remove_flag(arc, LV_OBJ_FLAG_CLICKABLE);
+    }
+    ui_label(s, "A", 246, 232, 87, &font_ui_26_700, lv_color_hex(0x70E6FF), LV_TEXT_ALIGN_CENTER);
     ui_label(s, "天气时钟", 39, 149, 82, &font_ui_16_700, C_TXT, LV_TEXT_ALIGN_CENTER);
     ui_label(s, "天气预报", 143, 149, 82, &font_ui_16_700, C_TXT, LV_TEXT_ALIGN_CENTER);
     ui_label(s, "Claude Code", 246, 149, 87, &font_ui_13_700, C_TXT, LV_TEXT_ALIGN_CENTER);
@@ -48,7 +60,7 @@ lv_obj_t *ui_page1_menu_create(void) {
     ui_label(s, "设置首页", 351, 149, 87, &font_ui_16_700, C_TXT, LV_TEXT_ALIGN_CENTER);
     ui_label(s, "主机监控", 39, 285, 83, &font_ui_16_700, C_TXT, LV_TEXT_ALIGN_CENTER);
     ui_label(s, "小智AI", 143, 285, 82, &font_ui_16_700, C_TXT, LV_TEXT_ALIGN_CENTER);
-    ui_label(s, "有声书", 246, 285, 87, &font_ui_16_700, C_TXT, LV_TEXT_ALIGN_CENTER);
+    ui_label(s, "Antigravity", 246, 287, 87, &font_ui_14_700, C_TXT, LV_TEXT_ALIGN_CENTER);
     ui_label(s, "Codex消耗", 351, 285, 87, &font_ui_16_700, C_TXT, LV_TEXT_ALIGN_CENTER);
     ui_hotzone(s, 38, 57, 86, 116, entry_cb, (void *)(intptr_t)2);
     ui_hotzone(s, 141, 57, 87, 116, entry_cb, (void *)(intptr_t)3);

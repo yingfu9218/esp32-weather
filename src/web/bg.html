@@ -550,7 +550,7 @@ input:focus {
       </span>
       <div class="grow">
         <h2>额度监控</h2>
-        <p>Claude 与 Codex 用量接口</p>
+        <p>Claude、Antigravity 与 Codex 用量接口</p>
       </div>
     </header>
 
@@ -558,6 +558,12 @@ input:focus {
       <span class="lbl">Claude 额度接口地址</span>
       <span class="ctl"><input type="text" id="claudeDomain" placeholder="例如：http://192.168.1.10:8787" inputmode="url" /></span>
       <span class="hint">claudeapi.py 的服务地址</span>
+    </label>
+
+    <label class="field">
+      <span class="lbl">Antigravity 额度接口地址</span>
+      <span class="ctl"><input type="text" id="antigravityDomain" placeholder="例如：http://192.168.1.10:8788" inputmode="url" /></span>
+      <span class="hint">antigravityapi.py 的服务地址</span>
     </label>
 
     <label class="field">
@@ -656,7 +662,7 @@ input:focus {
 const EYE_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>';
 const EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 6.2A9.6 9.6 0 0 1 12 6c6.4 0 10 6 10 6a18 18 0 0 1-2.4 3.1M6.4 7.9A17.6 17.6 0 0 0 2 12s3.6 6 10 6a9.4 9.4 0 0 0 3.8-.8"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>';
 
-const FIELDS = ["weatherRegion", "claudeDomain", "codexDomain", "codexUser",
+const FIELDS = ["weatherRegion", "claudeDomain", "antigravityDomain", "codexDomain", "codexUser",
                 "codexPass", "codexToken", "hostIp", "xiaozhiOtaUrl"];
 const TRIM_EXEMPT = ["codexPass"];
 

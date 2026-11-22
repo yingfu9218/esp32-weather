@@ -7,6 +7,7 @@ typedef struct {
     char web_key[64];
     char weather_region[32];
     char claude_domain[96];   // claudeapi/claudeapi.py 接口地址（如 http://192.168.1.10:8787）
+    char antigravity_domain[96]; // claudeapi/antigravityapi.py 接口地址（如 http://192.168.1.10:8788）
     char codex_domain[96];    // claude-relay-service 域名（Codex 额度来源）
     char codex_user[48];      // CRS 管理员账号：设备用它登录并自动续期 token
     char codex_pass[64];

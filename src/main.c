@@ -10,9 +10,9 @@
 #include "app_httpd.h"
 #include "app_time.h"
 #include "app_volume.h"
-#include "app_audiobook.h"
 #include "app_weather.h"
 #include "app_claude.h"
+#include "app_antigravity.h"
 #include "app_codex.h"
 #include "app_host_monitor.h"
 #include "bsp_audio.h"
@@ -75,10 +75,6 @@ void app_main(void)
     if (volume_ret != ESP_OK) {
         ESP_LOGE(TAG, "volume init failed: %s", esp_err_to_name(volume_ret));
     }
-    esp_err_t audiobook_ret = app_audiobook_init();
-    if (audiobook_ret != ESP_OK) {
-        ESP_LOGE(TAG, "audiobook init failed: %s", esp_err_to_name(audiobook_ret));
-    }
     esp_err_t opus_ret = app_opus_init();
     if (opus_ret != ESP_OK) {
         ESP_LOGE(TAG, "opus init failed: %s", esp_err_to_name(opus_ret));
@@ -114,6 +110,10 @@ void app_main(void)
     esp_err_t claude_ret = app_claude_init();
     if (claude_ret != ESP_OK) {
         ESP_LOGE(TAG, "claude init failed: %s", esp_err_to_name(claude_ret));
+    }
+    esp_err_t antigravity_ret = app_antigravity_init();
+    if (antigravity_ret != ESP_OK) {
+        ESP_LOGE(TAG, "antigravity init failed: %s", esp_err_to_name(antigravity_ret));
     }
     esp_err_t codex_ret = app_codex_init();
     if (codex_ret != ESP_OK) {
