@@ -3,92 +3,118 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="theme-color" content="#0a0e1a" />
-<title>智能桌面终端 · 管理后台</title>
+<meta name="theme-color" content="#050814" />
+<title>ESP32-S3 智能桌面终端 · 控制台</title>
 <style>
 :root {
-  --bg: #eef1f8;
-  --bg-2: #e3e8f5;
-  --panel: rgba(255, 255, 255, 0.82);
-  --field: rgba(255, 255, 255, 0.92);
-  --field-flat: #f4f6fb;
-  --border: rgba(16, 24, 40, 0.10);
-  --border-strong: rgba(16, 24, 40, 0.16);
-  --text: #101828;
-  --muted: #5c6880;
-  --faint: #626d82;
-  --brand: #3b6ef6;
-  --brand-2: #7c5cf0;
-  --ok: #0fa968;
-  --err: #e5484d;
-  --shadow: 0 20px 50px rgba(16, 24, 40, 0.13);
-  --shadow-sm: 0 2px 8px rgba(16, 24, 40, 0.06);
-  --r-lg: 20px;
-  --r-md: 13px;
-  --r-sm: 10px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #080b14;
-    --bg-2: #101a30;
-    --panel: rgba(21, 27, 44, 0.78);
-    --field: rgba(255, 255, 255, 0.05);
-    --field-flat: rgba(255, 255, 255, 0.04);
-    --border: rgba(255, 255, 255, 0.10);
-    --border-strong: rgba(255, 255, 255, 0.18);
-    --text: #e8edf9;
-    --muted: #9aa5bd;
-    --faint: #838ea7;
-    --brand: #5b86ff;
-    --brand-2: #9a7bff;
-    --ok: #2bd98a;
-    --err: #ff6b6f;
-    --shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
-    --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.3);
-  }
+  --bg: #040712;
+  --bg-2: #080f24;
+  --panel: rgba(12, 19, 38, 0.72);
+  --panel-hi: rgba(18, 28, 54, 0.86);
+  --field: rgba(6, 11, 24, 0.72);
+  --field-hover: rgba(10, 18, 38, 0.92);
+  --border: rgba(125, 165, 255, 0.14);
+  --border-hi: rgba(56, 189, 248, 0.42);
+  --text: #eef4ff;
+  --muted: #8ea0c4;
+  --faint: #5f7196;
+  --cyan: #22d3ee;
+  --blue: #3b82f6;
+  --violet: #a855f7;
+  --emerald: #10b981;
+  --amber: #f59e0b;
+  --rose: #fb7185;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --r-xl: 22px;
+  --r-lg: 16px;
+  --r-md: 12px;
+  --shadow: 0 24px 64px rgba(0, 0, 0, 0.62);
 }
 
 * { box-sizing: border-box; }
-
 html, body { height: 100%; }
 
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
-    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-family: var(--sans);
   background: var(--bg);
   color: var(--text);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
 }
 
-/* 背景光斑 */
-.aurora {
+/* ========== 动态赛博深空背景 ========== */
+.backdrop {
   position: fixed;
   inset: 0;
   z-index: -1;
   overflow: hidden;
-  background:
-    radial-gradient(900px 520px at 12% -10%, color-mix(in srgb, var(--brand) 24%, transparent), transparent 70%),
-    radial-gradient(760px 460px at 92% 6%, color-mix(in srgb, var(--brand-2) 22%, transparent), transparent 72%),
-    linear-gradient(180deg, var(--bg) 0%, var(--bg-2) 100%);
+  background: radial-gradient(1200px 700px at 50% -10%, #0d1a3a 0%, var(--bg) 62%);
 }
 
-.aurora::after {
-  content: "";
+.orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(88px);
+  opacity: 0.42;
+  will-change: transform;
+}
+
+.orb-1 {
+  width: 520px; height: 520px;
+  top: -180px; left: -120px;
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.55), transparent 70%);
+  animation: driftA 18s ease-in-out infinite alternate;
+}
+
+.orb-2 {
+  width: 560px; height: 560px;
+  top: -120px; right: -160px;
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.50), transparent 70%);
+  animation: driftB 22s ease-in-out infinite alternate;
+}
+
+.orb-3 {
+  width: 440px; height: 440px;
+  bottom: -180px; left: 32%;
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.36), transparent 70%);
+  animation: driftA 25s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes driftA {
+  from { transform: translate(0, 0) scale(1); }
+  to   { transform: translate(48px, 32px) scale(1.08); }
+}
+
+@keyframes driftB {
+  from { transform: translate(0, 0) scale(1); }
+  to   { transform: translate(-42px, 38px) scale(1.06); }
+}
+
+.grid-bg {
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(currentColor 1px, transparent 1px);
-  background-size: 22px 22px;
-  color: var(--text);
-  opacity: 0.035;
+  background-image:
+    linear-gradient(rgba(56, 189, 248, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 189, 248, 0.045) 1px, transparent 1px);
+  background-size: 36px 36px;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 25%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 25%, #000 35%, transparent 100%);
 }
 
+/* ========== 布局容器 ========== */
 .shell {
-  max-width: 680px;
+  max-width: 960px;
   margin: 0 auto;
-  padding: 32px 20px calc(40px + env(safe-area-inset-bottom));
+  padding: 24px 20px calc(112px + env(safe-area-inset-bottom));
+}
+
+.shell.narrow {
+  max-width: 440px;
+  padding-bottom: 32px;
 }
 
 .shell[hidden] { display: none; }
@@ -100,49 +126,122 @@ body {
   justify-content: center;
 }
 
-/* ---------- 卡片 ---------- */
+/* ========== 玻璃拟态卡片 + 鼠标光斑 ========== */
 .card {
+  position: relative;
   background: var(--panel);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
   border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+  transition: border-color .25s ease, transform .25s ease, box-shadow .25s ease;
 }
 
-/* ---------- 登录 ---------- */
-.login { padding: 36px 30px 28px; }
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    420px circle at var(--mx, 50%) var(--my, -20%),
+    color-mix(in srgb, var(--accent, var(--cyan)) 14%, transparent),
+    transparent 60%
+  );
+  opacity: 0;
+  transition: opacity .3s ease;
+}
 
-.mark {
-  width: 56px;
-  height: 56px;
-  margin: 0 auto 18px;
+.card:hover::before { opacity: 1; }
+
+.card:hover {
+  border-color: color-mix(in srgb, var(--accent, var(--cyan)) 34%, var(--border));
+}
+
+/* 顶部细光条 */
+.card::after {
+  content: "";
+  position: absolute;
+  top: 0; left: 20px; right: 20px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent, var(--cyan)) 65%, transparent), transparent);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+/* ========== 登录页 ========== */
+.login-card {
+  padding: 38px 30px 30px;
+  --accent: var(--cyan);
+}
+
+.emblem {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  margin: 0 auto 20px;
   display: grid;
   place-items: center;
-  border-radius: 16px;
+}
+
+.emblem svg.ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: spinSlow 16s linear infinite;
+}
+
+.emblem-core {
+  width: 52px;
+  height: 52px;
+  border-radius: 15px;
+  display: grid;
+  place-items: center;
   color: #fff;
-  background: linear-gradient(140deg, var(--brand), var(--brand-2));
-  box-shadow: 0 10px 24px color-mix(in srgb, var(--brand) 38%, transparent);
+  background: linear-gradient(135deg, var(--cyan), var(--blue) 52%, var(--violet));
+  box-shadow: 0 0 28px rgba(34, 211, 238, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.4);
 }
 
-.mark svg { width: 28px; height: 28px; }
+.emblem-core svg { width: 26px; height: 26px; }
 
-h1 {
-  margin: 0;
-  font-size: 21px;
-  font-weight: 650;
-  letter-spacing: -0.2px;
+@keyframes spinSlow { to { transform: rotate(360deg); } }
+
+.kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(34, 211, 238, 0.25);
+  background: rgba(34, 211, 238, 0.08);
+  color: var(--cyan);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.8px;
 }
 
-.login h1, .login .sub { text-align: center; }
+.login-head { text-align: center; }
+
+.login-head h1 {
+  margin: 12px 0 4px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  background: linear-gradient(180deg, #ffffff 10%, #a5c4ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
 
 .sub {
-  margin: 5px 0 0;
+  margin: 0;
   font-size: 13px;
   color: var(--muted);
 }
 
-.login form { margin-top: 26px; }
+.login-card form { margin-top: 26px; }
 
 .note {
   margin: 18px 0 0;
@@ -151,136 +250,319 @@ h1 {
   color: var(--faint);
 }
 
-/* ---------- 顶栏 ---------- */
+/* ========== 顶部控制栏 ========== */
 .topbar {
+  position: sticky;
+  top: 12px;
+  z-index: 20;
   display: flex;
   align-items: center;
   gap: 14px;
-  margin-bottom: 20px;
+  padding: 12px 16px;
+  margin-bottom: 18px;
+  border-radius: 18px;
+  background: rgba(10, 16, 33, 0.78);
+  backdrop-filter: blur(22px) saturate(170%);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
 }
 
-.topbar .mark {
+.brand-badge {
   width: 42px;
   height: 42px;
-  margin: 0;
-  border-radius: 12px;
   flex: none;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: linear-gradient(135deg, var(--cyan), var(--blue) 55%, var(--violet));
+  box-shadow: 0 0 20px rgba(34, 211, 238, 0.32);
 }
 
-.topbar .mark svg { width: 21px; height: 21px; }
+.brand-badge svg { width: 22px; height: 22px; }
 
 .topbar .grow { flex: 1; min-width: 0; }
+
+.topbar h1 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 680;
+  letter-spacing: -0.2px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chip-ver {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 6px;
+  color: var(--cyan);
+  background: rgba(34, 211, 238, 0.12);
+  border: 1px solid rgba(34, 211, 238, 0.25);
+}
+
+.topbar .sub {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 11px;
+  gap: 7px;
+  padding: 6px 12px;
   border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--field-flat);
-  font-size: 12px;
-  color: var(--muted);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  background: rgba(16, 185, 129, 0.10);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: #6ee7b7;
   white-space: nowrap;
 }
 
-.dot {
+.pulse-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--ok);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent);
+  background: var(--emerald);
+  box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+  animation: pulse 2s infinite;
 }
 
-/* ---------- 分组 ---------- */
-.group {
-  padding: 20px 22px 6px;
-  margin-bottom: 16px;
+@keyframes pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
+  70%  { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
 }
+
+/* ========== HUD 概览条 ========== */
+.hud-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.hud-item {
+  position: relative;
+  padding: 12px 14px;
+  border-radius: var(--r-lg);
+  background: rgba(12, 19, 38, 0.62);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.hud-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--faint);
+  transition: background .25s, box-shadow .25s;
+}
+
+.hud-item.on .hud-dot {
+  background: var(--dot-c, var(--cyan));
+  box-shadow: 0 0 12px var(--dot-c, var(--cyan));
+}
+
+.hud-meta { min-width: 0; }
+
+.hud-k {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.hud-v {
+  display: block;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ========== Bento 网格 ========== */
+.bento {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.span-2 { grid-column: span 2; }
+
+.group { padding: 20px 22px 8px; }
 
 .group > header {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding-bottom: 16px;
-  margin-bottom: 18px;
-  border-bottom: 1px solid var(--border);
+  gap: 12px;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid rgba(125, 165, 255, 0.11);
 }
 
 .ico {
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
   flex: none;
   display: grid;
   place-items: center;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--brand) 13%, transparent);
-  color: var(--brand);
+  border-radius: 11px;
+  color: var(--accent, var(--cyan));
+  background: color-mix(in srgb, var(--accent, var(--cyan)) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent, var(--cyan)) 28%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent, var(--cyan)) 18%, transparent);
 }
 
-.ico svg { width: 18px; height: 18px; }
+.ico svg { width: 19px; height: 19px; }
 
 .group h2 {
   margin: 0;
-  font-size: 15px;
-  font-weight: 620;
+  font-size: 15.5px;
+  font-weight: 650;
+  letter-spacing: -0.1px;
 }
 
 .group header p {
   margin: 2px 0 0;
   font-size: 12px;
-  color: var(--faint);
+  color: var(--muted);
 }
 
-/* ---------- 表单 ---------- */
-.field { display: block; margin-bottom: 18px; }
+.tag {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  color: var(--accent, var(--cyan));
+  background: color-mix(in srgb, var(--accent, var(--cyan)) 11%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent, var(--cyan)) 24%, transparent);
+  white-space: nowrap;
+}
+
+/* 额度监控内部子网格 */
+.subgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 16px;
+}
+
+.subblock {
+  grid-column: span 2;
+  margin: 4px 0 14px;
+  padding: 14px 16px 2px;
+  border-radius: var(--r-lg);
+  background: rgba(5, 10, 24, 0.52);
+  border: 1px solid rgba(125, 165, 255, 0.10);
+}
+
+.subblock-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  font-weight: 620;
+  color: #c4b5fd;
+  letter-spacing: 0.2px;
+}
+
+.subblock-title::before {
+  content: "";
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--violet);
+  box-shadow: 0 0 8px var(--violet);
+}
+
+/* ========== 表单控件 ========== */
+.field { display: block; margin-bottom: 16px; }
+
+.lbl-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
 
 .lbl {
-  display: block;
-  margin-bottom: 7px;
-  font-size: 13px;
-  font-weight: 550;
-  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 560;
+  color: #d6e2ff;
+}
+
+.opt {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--faint);
 }
 
 .hint {
   display: block;
-  margin-top: 6px;
-  font-size: 12px;
+  margin-top: 5px;
+  font-size: 11.5px;
   color: var(--faint);
 }
 
-.ctl { position: relative; }
+.ctl { position: relative; display: block; }
 
 input[type="text"], input[type="password"] {
   width: 100%;
-  height: 46px;
+  height: 44px;
   padding: 0 14px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid rgba(125, 165, 255, 0.16);
   border-radius: var(--r-md);
   background: var(--field);
   color: var(--text);
-  font: inherit;
-  font-size: 15px;
+  font-family: var(--mono);
+  font-size: 13.5px;
   outline: none;
-  transition: border-color .15s, box-shadow .15s, background .15s;
+  transition: border-color .18s, box-shadow .18s, background .18s;
 }
 
-.ctl.has-eye input { padding-right: 46px; }
+.ctl.has-eye input { padding-right: 44px; }
 
-input::placeholder { color: var(--faint); }
+input::placeholder {
+  color: #4b5d82;
+  font-family: var(--sans);
+  font-size: 13px;
+}
 
-input:hover { border-color: color-mix(in srgb, var(--brand) 40%, var(--border-strong)); }
+input:hover {
+  background: var(--field-hover);
+  border-color: color-mix(in srgb, var(--accent, var(--cyan)) 42%, rgba(125, 165, 255, 0.2));
+}
 
 input:focus {
-  border-color: var(--brand);
-  box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--brand) 18%, transparent);
+  background: var(--field-hover);
+  border-color: var(--accent, var(--cyan));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, var(--cyan)) 22%, transparent),
+              0 0 18px color-mix(in srgb, var(--accent, var(--cyan)) 16%, transparent);
 }
 
 .eye {
   position: absolute;
   top: 50%;
-  right: 6px;
+  right: 5px;
   transform: translateY(-50%);
   width: 34px;
   height: 34px;
@@ -291,106 +573,129 @@ input:focus {
   background: transparent;
   color: var(--faint);
   cursor: pointer;
+  transition: color .15s, background .15s;
 }
 
-.eye:hover { color: var(--brand); background: color-mix(in srgb, var(--brand) 10%, transparent); }
+.eye:hover {
+  color: var(--cyan);
+  background: rgba(34, 211, 238, 0.12);
+}
 
-.eye svg { width: 18px; height: 18px; }
+.eye svg { width: 17px; height: 17px; }
 
-/* ---------- 开关 ---------- */
+/* ========== 发光开关 ========== */
 .switch-row {
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 14px 0 16px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border-radius: var(--r-md);
+  background: rgba(5, 10, 24, 0.55);
+  border: 1px solid rgba(125, 165, 255, 0.12);
   cursor: pointer;
+  transition: border-color .2s;
 }
 
+.switch-row:hover { border-color: rgba(245, 158, 11, 0.35); }
 .switch-row .grow { flex: 1; min-width: 0; }
-
-.switch-row .lbl { margin-bottom: 4px; }
-
+.switch-row .lbl { display: block; margin-bottom: 2px; }
 .switch-row .hint { margin-top: 0; }
-
 .switch-row input { position: absolute; opacity: 0; pointer-events: none; }
 
 .track {
   flex: none;
-  width: 48px;
+  width: 50px;
   height: 28px;
   padding: 3px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--text) 18%, transparent);
-  transition: background .2s;
+  background: rgba(148, 163, 184, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: background .25s, box-shadow .25s;
 }
 
 .track::after {
   content: "";
   display: block;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: var(--shadow-sm);
-  transition: transform .2s cubic-bezier(.3, 1.4, .6, 1);
+  background: #e2e8f0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  transition: transform .22s cubic-bezier(.3, 1.45, .6, 1), background .2s;
 }
 
 .switch-row input:checked + .track {
-  background: linear-gradient(135deg, var(--brand), var(--brand-2));
+  background: linear-gradient(135deg, var(--amber), var(--rose));
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.42);
 }
 
-.switch-row input:checked + .track::after { transform: translateX(20px); }
-
-.switch-row input:focus-visible + .track {
-  box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--brand) 22%, transparent);
+.switch-row input:checked + .track::after {
+  transform: translateX(22px);
+  background: #fff;
 }
 
-/* ---------- 按钮 ---------- */
+/* ========== 按钮 ========== */
 .btn {
-  height: 46px;
+  position: relative;
+  height: 44px;
   padding: 0 20px;
   border: 1px solid transparent;
   border-radius: var(--r-md);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 560;
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  transition: filter .15s, transform .08s, box-shadow .15s;
+  overflow: hidden;
+  transition: transform .12s, box-shadow .2s, filter .2s, border-color .2s, color .2s;
 }
 
 .btn.block { width: 100%; }
 
 .btn.primary {
   color: #fff;
-  background: linear-gradient(135deg, var(--brand), var(--brand-2));
-  box-shadow: 0 8px 22px color-mix(in srgb, var(--brand) 32%, transparent);
+  background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 52%, #8b5cf6 100%);
+  box-shadow: 0 8px 26px rgba(59, 130, 246, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.3);
 }
 
-.btn.primary:hover { filter: brightness(1.07); }
+.btn.primary::after {
+  content: "";
+  position: absolute;
+  top: 0; left: -120%;
+  width: 60%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  transform: skewX(-22deg);
+  transition: left .55s ease;
+}
+
+.btn.primary:hover::after { left: 150%; }
+.btn.primary:hover { filter: brightness(1.08); box-shadow: 0 10px 30px rgba(34, 211, 238, 0.42); }
 
 .btn.ghost {
-  height: 38px;
-  padding: 0 14px;
-  font-size: 13px;
+  height: 36px;
+  padding: 0 13px;
+  font-size: 12.5px;
   color: var(--muted);
-  background: var(--field-flat);
+  background: rgba(255, 255, 255, 0.04);
   border-color: var(--border);
 }
 
-.btn.ghost:hover { color: var(--text); border-color: var(--border-strong); }
+.btn.ghost:hover {
+  color: var(--text);
+  border-color: rgba(125, 165, 255, 0.35);
+  background: rgba(255, 255, 255, 0.08);
+}
 
-.btn:active { transform: translateY(1px) scale(.995); }
-
-.btn[disabled] { opacity: .6; cursor: default; transform: none; }
+.btn:active { transform: translateY(1px) scale(0.99); }
+.btn[disabled] { opacity: .55; cursor: default; transform: none; }
 
 .spin {
-  width: 16px;
-  height: 16px;
-  border: 2px solid rgba(255, 255, 255, .4);
+  width: 15px; height: 15px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
   border-top-color: #fff;
   border-radius: 50%;
   animation: spin .7s linear infinite;
@@ -401,261 +706,404 @@ input:focus {
 .boot {
   display: grid;
   place-items: center;
+  gap: 14px;
   padding: 40px 0;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 12px;
 }
 
 .spin.lg {
-  width: 30px;
-  height: 30px;
+  width: 34px; height: 34px;
   border-width: 3px;
-  border-color: var(--border-strong);
-  border-top-color: var(--brand);
+  border-color: rgba(34, 211, 238, 0.18);
+  border-top-color: var(--cyan);
 }
 
-.savebar { margin-top: 22px; }
-
-/* ---------- 提示条 ---------- */
-.toast {
+/* ========== 底部悬浮保存 Dock ========== */
+.dock {
   position: fixed;
   left: 50%;
-  bottom: calc(26px + env(safe-area-inset-bottom));
-  transform: translate(-50%, 140%);
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(920px, calc(100vw - 28px));
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px 10px 18px;
+  border-radius: 18px;
+  background: rgba(9, 15, 32, 0.86);
+  backdrop-filter: blur(22px) saturate(170%);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  border: 1px solid rgba(125, 165, 255, 0.22);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.62);
+}
+
+.dock[hidden] { display: none; }
+
+.dock-status {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.dock-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--emerald);
+  flex: none;
+}
+
+.dock.dirty .dock-dot {
+  background: var(--amber);
+  box-shadow: 0 0 10px var(--amber);
+}
+
+.dock.dirty .dock-status { color: #fde68a; }
+
+.kbd {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* ========== Toast ========== */
+.toast {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  z-index: 50;
+  transform: translate(-50%, -140%);
   max-width: calc(100vw - 32px);
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 12px 18px;
+  padding: 11px 18px;
   border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--panel);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  box-shadow: var(--shadow);
-  font-size: 14px;
-  font-weight: 550;
+  border: 1px solid var(--border-hi);
+  background: rgba(9, 16, 34, 0.92);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+  font-size: 13.5px;
+  font-weight: 560;
   opacity: 0;
   pointer-events: none;
-  transition: transform .3s cubic-bezier(.2, 1.3, .5, 1), opacity .25s;
+  transition: transform .32s cubic-bezier(.2, 1.35, .5, 1), opacity .25s;
 }
 
 .toast.show { transform: translate(-50%, 0); opacity: 1; }
+.toast .tdot { width: 8px; height: 8px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
+.toast.ok .tdot { background: var(--emerald); box-shadow: 0 0 10px var(--emerald); }
+.toast.err .tdot { background: var(--rose); box-shadow: 0 0 10px var(--rose); }
+.toast.err { border-color: rgba(251, 113, 133, 0.45); }
 
-.toast .dot { background: var(--brand); box-shadow: none; }
-
-.toast.ok .dot { background: var(--ok); }
-
-.toast.err .dot { background: var(--err); }
-
-/* ---------- 入场动画 ---------- */
-.rise { animation: rise .45s cubic-bezier(.2, .9, .3, 1) both; }
+/* ========== 入场动画 ========== */
+.rise { animation: rise .48s cubic-bezier(.16, 1, .3, 1) both; }
+.d1 { animation-delay: .04s; }
+.d2 { animation-delay: .09s; }
+.d3 { animation-delay: .14s; }
+.d4 { animation-delay: .19s; }
 
 @keyframes rise {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: none; }
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 
-/* ---------- 窄屏 ---------- */
-@media (max-width: 520px) {
-  .shell { padding: 20px 14px calc(32px + env(safe-area-inset-bottom)); }
-  .login { padding: 30px 20px 24px; }
-  .group { padding: 18px 16px 4px; }
-  .topbar .pill { display: none; }
-  h1 { font-size: 19px; }
+/* ========== 响应式 ========== */
+@media (max-width: 760px) {
+  .hud-strip { grid-template-columns: repeat(2, 1fr); }
+  .bento { grid-template-columns: 1fr; }
+  .span-2 { grid-column: span 1; }
+  .subgrid { grid-template-columns: 1fr; }
+  .subblock { grid-column: span 1; }
+  .topbar .pill, .kbd { display: none; }
+}
+
+@media (max-width: 480px) {
+  .shell { padding: 14px 12px calc(108px + env(safe-area-inset-bottom)); }
+  .group { padding: 16px 16px 6px; }
+  .login-card { padding: 30px 20px 24px; }
+  .dock { padding: 9px 10px 9px 14px; }
+  .dock-status span:last-child { font-size: 12px; }
 }
 </style>
 </head>
 
 <body>
-<div class="aurora"></div>
+<div class="backdrop" aria-hidden="true">
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+  <div class="grid-bg"></div>
+</div>
 
 <!-- 开屏：校验本地会话 -->
-<main class="shell center" id="bootPage">
-  <div class="boot"><span class="spin lg"></span></div>
+<main class="shell narrow center" id="bootPage">
+  <div class="boot">
+    <span class="spin lg"></span>
+    <span>CONNECTING TO ESP32-S3...</span>
+  </div>
 </main>
 
 <!-- 登录 -->
-<main class="shell center" id="loginPage" hidden>
-  <section class="card login rise">
-    <div class="mark" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="2.5" y="4" width="19" height="13" rx="2.5" />
-        <path d="M8 21h8M12 17v4" />
+<main class="shell narrow center" id="loginPage" hidden>
+  <section class="card login-card rise">
+    <div class="emblem" aria-hidden="true">
+      <svg class="ring" viewBox="0 0 84 84" fill="none">
+        <circle cx="42" cy="42" r="39" stroke="url(#rg)" stroke-width="1.6" stroke-dasharray="6 6" />
+        <defs>
+          <linearGradient id="rg" x1="0" y1="0" x2="84" y2="84" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#22d3ee" />
+            <stop offset="0.5" stop-color="#3b82f6" />
+            <stop offset="1" stop-color="#a855f7" />
+          </linearGradient>
+        </defs>
       </svg>
+      <div class="emblem-core">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2.5" y="4" width="19" height="13" rx="2.5" />
+          <path d="M8 21h8M12 17v4" />
+        </svg>
+      </div>
     </div>
-    <h1>管理后台</h1>
-    <p class="sub">ESP32-S3 智能桌面终端</p>
+
+    <div class="login-head">
+      <span class="kicker">ESP32-S3 · LAN CONSOLE</span>
+      <h1>智能桌面终端</h1>
+      <p class="sub">输入设备访问秘钥以进入控制台</p>
+    </div>
 
     <form onsubmit="login(event)">
       <label class="field">
-        <span class="lbl">访问秘钥</span>
+        <span class="lbl-row"><span class="lbl">访问秘钥</span><span class="opt">LOCAL AUTH</span></span>
         <span class="ctl has-eye">
           <input type="password" id="secretKey" placeholder="请输入秘钥" autocomplete="current-password" />
           <button type="button" class="eye" data-eye="secretKey" aria-label="显示或隐藏秘钥"></button>
         </span>
       </label>
-      <button class="btn primary block" id="loginBtn" type="submit">登录</button>
+      <button class="btn primary block" id="loginBtn" type="submit">连接控制台</button>
     </form>
-    <p class="note">秘钥在设备本地校验，不会上传到云端</p>
+    <p class="note">秘钥仅在 ESP32 本地校验，不经由任何云端服务</p>
   </section>
 </main>
 
-<!-- 设置 -->
+<!-- 控制台设置页 -->
 <main class="shell" id="settingsPage" hidden>
   <header class="topbar rise">
-    <div class="mark" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <div class="brand-badge" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
         <rect x="2.5" y="4" width="19" height="13" rx="2.5" />
         <path d="M8 21h8M12 17v4" />
       </svg>
     </div>
     <div class="grow">
-      <h1>系统设置</h1>
-      <p class="sub">修改后点击底部保存，设备立即生效</p>
+      <h1>桌面终端控制台 <span class="chip-ver">ESP32-S3</span></h1>
+      <p class="sub" id="hostAddr">LAN ADMIN · :8080</p>
     </div>
-    <span class="pill"><span class="dot"></span>已连接</span>
+    <span class="pill"><span class="pulse-dot"></span>ONLINE</span>
     <button class="btn ghost" type="button" onclick="logout()">退出</button>
   </header>
 
-  <section class="card group rise">
-    <header>
-      <span class="ico" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M17.5 18a3.5 3.5 0 0 0 .3-6.99A5.5 5.5 0 0 0 7.2 9.6A4.2 4.2 0 0 0 7.5 18z" />
-        </svg>
-      </span>
-      <div class="grow">
-        <h2>天气</h2>
-        <p>和风天气数据源</p>
-      </div>
-    </header>
-
-    <label class="field">
-      <span class="lbl">地区编号</span>
-      <span class="ctl"><input type="text" id="weatherRegion" placeholder="例如：101010100" inputmode="numeric" /></span>
-      <span class="hint">和风天气 LocationID，决定首页天气所在城市</span>
-    </label>
+  <!-- 实时配置状态 HUD -->
+  <section class="hud-strip rise d1" aria-label="模块配置概览">
+    <div class="hud-item" id="hudWeather" style="--dot-c: var(--cyan);">
+      <span class="hud-dot"></span>
+      <div class="hud-meta"><span class="hud-k">和风天气</span><span class="hud-v" id="hudWeatherVal">未配置</span></div>
+    </div>
+    <div class="hud-item" id="hudQuota" style="--dot-c: var(--violet);">
+      <span class="hud-dot"></span>
+      <div class="hud-meta"><span class="hud-k">AI 额度监控</span><span class="hud-v" id="hudQuotaVal">0 / 3</span></div>
+    </div>
+    <div class="hud-item" id="hudHost" style="--dot-c: var(--emerald);">
+      <span class="hud-dot"></span>
+      <div class="hud-meta"><span class="hud-k">主机监控</span><span class="hud-v" id="hudHostVal">未配置</span></div>
+    </div>
+    <div class="hud-item" id="hudVoice" style="--dot-c: var(--amber);">
+      <span class="hud-dot"></span>
+      <div class="hud-meta"><span class="hud-k">语音唤醒</span><span class="hud-v" id="hudVoiceVal">已开启</span></div>
+    </div>
   </section>
 
-  <section class="card group rise">
-    <header>
-      <span class="ico" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 17l5-6 4 3.5L21 6" />
-          <path d="M3 21h18" />
-        </svg>
-      </span>
-      <div class="grow">
-        <h2>额度监控</h2>
-        <p>Claude、Antigravity 与 Codex 用量接口</p>
+  <div class="bento">
+    <!-- 卡片 1：AI 额度监控（跨两列） -->
+    <section class="card group span-2 rise d1" style="--accent: var(--violet);">
+      <header>
+        <span class="ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 17l5-6 4 3.5L21 6" />
+            <path d="M3 21h18" />
+          </svg>
+        </span>
+        <div class="grow">
+          <h2>AI 额度监控</h2>
+          <p>Claude、Antigravity 与 Codex 实时剩余额度接口</p>
+        </div>
+        <span class="tag">QUOTA API</span>
+      </header>
+
+      <div class="subgrid">
+        <label class="field">
+          <span class="lbl-row"><span class="lbl">Claude 额度接口地址</span><span class="opt">:8787</span></span>
+          <span class="ctl"><input type="text" id="claudeDomain" placeholder="例如：http://192.168.1.10:8787" inputmode="url" /></span>
+          <span class="hint">claudeapi.py 的服务地址</span>
+        </label>
+
+        <label class="field">
+          <span class="lbl-row"><span class="lbl">Antigravity 额度接口地址</span><span class="opt">:8788</span></span>
+          <span class="ctl"><input type="text" id="antigravityDomain" placeholder="例如：http://192.168.1.10:8788" inputmode="url" /></span>
+          <span class="hint">antigravityapi.py 的服务地址</span>
+        </label>
+
+        <div class="subblock">
+          <div class="subblock-title">Codex 中转服务（claude-relay-service）</div>
+          <div class="subgrid">
+            <label class="field">
+              <span class="lbl-row"><span class="lbl">Codex 中转域名</span><span class="opt">HTTPS</span></span>
+              <span class="ctl"><input type="text" id="codexDomain" placeholder="例如：https://crs.example.com" inputmode="url" /></span>
+              <span class="hint">claude-relay-service 部署地址</span>
+            </label>
+
+            <label class="field">
+              <span class="lbl-row"><span class="lbl">中转管理员账号</span><span class="opt">自动续期</span></span>
+              <span class="ctl"><input type="text" id="codexUser" placeholder="管理员用户名" autocomplete="off" /></span>
+              <span class="hint">设备用它自动登录续期，推荐填写</span>
+            </label>
+
+            <label class="field">
+              <span class="lbl-row"><span class="lbl">中转管理员密码</span><span class="opt">SECRET</span></span>
+              <span class="ctl has-eye">
+                <input type="password" id="codexPass" placeholder="管理员密码" autocomplete="new-password" />
+                <button type="button" class="eye" data-eye="codexPass" aria-label="显示或隐藏密码"></button>
+              </span>
+            </label>
+
+            <label class="field">
+              <span class="lbl-row"><span class="lbl">管理员 token</span><span class="opt">可选 · 备选</span></span>
+              <span class="ctl has-eye">
+                <input type="password" id="codexToken" placeholder="登录后的 Bearer token" autocomplete="off" />
+                <button type="button" class="eye" data-eye="codexToken" aria-label="显示或隐藏 token"></button>
+              </span>
+              <span class="hint">仅在没有账号密码时填写，会过期失效</span>
+            </label>
+          </div>
+        </div>
       </div>
-    </header>
+    </section>
 
-    <label class="field">
-      <span class="lbl">Claude 额度接口地址</span>
-      <span class="ctl"><input type="text" id="claudeDomain" placeholder="例如：http://192.168.1.10:8787" inputmode="url" /></span>
-      <span class="hint">claudeapi.py 的服务地址</span>
-    </label>
+    <!-- 卡片 2：天气 -->
+    <section class="card group rise d2" style="--accent: var(--cyan);">
+      <header>
+        <span class="ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17.5 18a3.5 3.5 0 0 0 .3-6.99A5.5 5.5 0 0 0 7.2 9.6A4.2 4.2 0 0 0 7.5 18z" />
+          </svg>
+        </span>
+        <div class="grow">
+          <h2>天气数据源</h2>
+          <p>和风天气实时与预报</p>
+        </div>
+        <span class="tag">QWEATHER</span>
+      </header>
 
-    <label class="field">
-      <span class="lbl">Antigravity 额度接口地址</span>
-      <span class="ctl"><input type="text" id="antigravityDomain" placeholder="例如：http://192.168.1.10:8788" inputmode="url" /></span>
-      <span class="hint">antigravityapi.py 的服务地址</span>
-    </label>
+      <label class="field">
+        <span class="lbl-row"><span class="lbl">地区编号</span><span class="opt">LocationID</span></span>
+        <span class="ctl"><input type="text" id="weatherRegion" placeholder="例如：101010100" inputmode="numeric" /></span>
+        <span class="hint">和风天气 LocationID，决定首页天气所在城市</span>
+      </label>
+    </section>
 
-    <label class="field">
-      <span class="lbl">Codex 中转域名</span>
-      <span class="ctl"><input type="text" id="codexDomain" placeholder="例如：https://crs.example.com" inputmode="url" /></span>
-      <span class="hint">claude-relay-service 部署地址</span>
-    </label>
+    <!-- 卡片 3：主机监控 -->
+    <section class="card group rise d3" style="--accent: var(--emerald);">
+      <header>
+        <span class="ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="7" rx="2" />
+            <rect x="3" y="13" width="18" height="7" rx="2" />
+            <path d="M7 7.5h.01M7 16.5h.01" />
+          </svg>
+        </span>
+        <div class="grow">
+          <h2>主机监控</h2>
+          <p>CPU / 内存 / 磁盘 / 网速</p>
+        </div>
+        <span class="tag">TELEMETRY</span>
+      </header>
 
-    <label class="field">
-      <span class="lbl">中转管理员账号</span>
-      <span class="ctl"><input type="text" id="codexUser" placeholder="管理员用户名" autocomplete="off" /></span>
-      <span class="hint">设备用它自动登录续期，推荐填写</span>
-    </label>
+      <label class="field">
+        <span class="lbl-row"><span class="lbl">监控服务地址</span><span class="opt">:9105</span></span>
+        <span class="ctl"><input type="text" id="hostIp" placeholder="例如：http://192.168.1.100:9105" inputmode="url" /></span>
+        <span class="hint">主机监控脚本监听的地址与端口</span>
+      </label>
+    </section>
 
-    <label class="field">
-      <span class="lbl">中转管理员密码</span>
-      <span class="ctl has-eye">
-        <input type="password" id="codexPass" placeholder="管理员密码" autocomplete="new-password" />
-        <button type="button" class="eye" data-eye="codexPass" aria-label="显示或隐藏密码"></button>
-      </span>
-    </label>
+    <!-- 卡片 4：小智语音（跨两列） -->
+    <section class="card group span-2 rise d4" style="--accent: var(--amber);">
+      <header>
+        <span class="ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="2.5" width="6" height="11" rx="3" />
+            <path d="M5.5 11a6.5 6.5 0 0 0 13 0" />
+            <path d="M12 17.5V21" />
+          </svg>
+        </span>
+        <div class="grow">
+          <h2>小智 AI 语音</h2>
+          <p>WebSocket 对话接入点与离线唤醒词</p>
+        </div>
+        <span class="tag">VOICE AI</span>
+      </header>
 
-    <label class="field">
-      <span class="lbl">管理员 token<span class="hint" style="display:inline;margin:0 0 0 6px;">可选</span></span>
-      <span class="ctl has-eye">
-        <input type="password" id="codexToken" placeholder="登录后的 Bearer token" autocomplete="off" />
-        <button type="button" class="eye" data-eye="codexToken" aria-label="显示或隐藏 token"></button>
-      </span>
-      <span class="hint">仅在没有账号密码时填写，会过期失效</span>
-    </label>
-  </section>
+      <div class="subgrid">
+        <label class="field">
+          <span class="lbl-row"><span class="lbl">OTA 地址</span><span class="opt">HTTP / HTTPS</span></span>
+          <span class="ctl"><input type="text" id="xiaozhiOtaUrl" placeholder="例如：http://192.168.1.100:8003/xiaozhi/ota/" inputmode="url" /></span>
+          <span class="hint">设备据此获取 WebSocket 接入点</span>
+        </label>
 
-  <section class="card group rise">
-    <header>
-      <span class="ico" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="3" y="4" width="18" height="7" rx="2" />
-          <rect x="3" y="13" width="18" height="7" rx="2" />
-          <path d="M7 7.5h.01M7 16.5h.01" />
-        </svg>
-      </span>
-      <div class="grow">
-        <h2>主机监控</h2>
-        <p>电脑 CPU / 内存 / 网速上报端</p>
+        <div style="display:flex;align-items:center;">
+          <label class="switch-row" style="width:100%;">
+            <div class="grow">
+              <span class="lbl">语音唤醒「你好小智」</span>
+              <span class="hint">关闭后不再监听麦克风，显著降低功耗</span>
+            </div>
+            <input type="checkbox" id="wakeEnabled" />
+            <span class="track"></span>
+          </label>
+        </div>
       </div>
-    </header>
-
-    <label class="field">
-      <span class="lbl">监控服务地址</span>
-      <span class="ctl"><input type="text" id="hostIp" placeholder="例如：http://192.168.1.100:9105" inputmode="url" /></span>
-      <span class="hint">主机监控脚本监听的地址与端口</span>
-    </label>
-  </section>
-
-  <section class="card group rise">
-    <header>
-      <span class="ico" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="9" y="2.5" width="6" height="11" rx="3" />
-          <path d="M5.5 11a6.5 6.5 0 0 0 13 0" />
-          <path d="M12 17.5V21" />
-        </svg>
-      </span>
-      <div class="grow">
-        <h2>小智语音</h2>
-        <p>AI 对话服务与唤醒词</p>
-      </div>
-    </header>
-
-    <label class="field">
-      <span class="lbl">OTA 地址</span>
-      <span class="ctl"><input type="text" id="xiaozhiOtaUrl" placeholder="例如：http://192.168.1.100:8003/xiaozhi/ota/" inputmode="url" /></span>
-      <span class="hint">设备据此获取 WebSocket 接入点</span>
-    </label>
-
-    <label class="switch-row">
-      <div class="grow">
-        <span class="lbl">语音唤醒「你好小智」</span>
-        <span class="hint">关闭后不再监听麦克风，可以省电</span>
-      </div>
-      <input type="checkbox" id="wakeEnabled" />
-      <span class="track"></span>
-    </label>
-  </section>
-
-  <div class="savebar">
-    <button class="btn primary block" id="saveBtn" type="button" onclick="saveSettings()">保存设置</button>
+    </section>
   </div>
 </main>
 
+<!-- 底部悬浮保存 Dock -->
+<div class="dock" id="saveDock" hidden>
+  <div class="dock-status">
+    <span class="dock-dot"></span>
+    <span id="dockText">配置已与设备同步</span>
+  </div>
+  <button class="btn ghost" id="resetBtn" type="button" onclick="resetForm()" hidden>撤销修改</button>
+  <button class="btn primary" id="saveBtn" type="button" onclick="saveSettings()">
+    <span>保存并应用</span>
+    <span class="kbd">⌘S</span>
+  </button>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite">
-  <span class="dot"></span><span id="toastText"></span>
+  <span class="tdot"></span><span id="toastText"></span>
 </div>
 
 <script>
@@ -666,14 +1114,23 @@ const FIELDS = ["weatherRegion", "claudeDomain", "antigravityDomain", "codexDoma
                 "codexPass", "codexToken", "hostIp", "xiaozhiOtaUrl"];
 const TRIM_EXEMPT = ["codexPass"];
 
-/* 本地会话：秘钥存 localStorage，带有效期，刷新页面免重新登录 */
 const SESSION_ITEM = "esp32-admin-session";
 const SESSION_TTL = 7 * 24 * 60 * 60 * 1000;
 
 let SECRET = "";
 let toastTimer = 0;
+let lastSnapshot = null;
 
 const $ = (id) => document.getElementById(id);
+
+/* 卡片鼠标跟随光斑 */
+document.querySelectorAll(".card").forEach((card) => {
+  card.addEventListener("pointermove", (e) => {
+    const r = card.getBoundingClientRect();
+    card.style.setProperty("--mx", (e.clientX - r.left) + "px");
+    card.style.setProperty("--my", (e.clientY - r.top) + "px");
+  });
+});
 
 function sessionRead() {
   try {
@@ -696,6 +1153,7 @@ function sessionClear() {
 function showLogin() {
   $("bootPage").hidden = true;
   $("settingsPage").hidden = true;
+  $("saveDock").hidden = true;
   $("loginPage").hidden = false;
   $("secretKey").focus();
 }
@@ -704,6 +1162,8 @@ function showSettings() {
   $("bootPage").hidden = true;
   $("loginPage").hidden = true;
   $("settingsPage").hidden = false;
+  $("saveDock").hidden = false;
+  $("hostAddr").textContent = "LAN ADMIN · " + (location.host || ":8080");
   window.scrollTo(0, 0);
 }
 
@@ -728,11 +1188,56 @@ function toast(msg, kind) {
 function busy(btn, on, label) {
   btn.disabled = on;
   if (on) {
-    btn.dataset.label = btn.textContent;
-    btn.innerHTML = '<span class="spin"></span>' + label;
-  } else {
-    btn.textContent = btn.dataset.label || label;
+    btn.dataset.html = btn.innerHTML;
+    btn.innerHTML = '<span class="spin"></span><span>' + label + '</span>';
+  } else if (btn.dataset.html) {
+    btn.innerHTML = btn.dataset.html;
   }
+}
+
+function currentBody() {
+  const body = { wakeEnabled: $("wakeEnabled").checked };
+  FIELDS.forEach((id) => {
+    const v = $(id).value;
+    body[id] = TRIM_EXEMPT.includes(id) ? v : v.trim();
+  });
+  return body;
+}
+
+function updateHud() {
+  const w = $("weatherRegion").value.trim();
+  $("hudWeather").classList.toggle("on", !!w);
+  $("hudWeatherVal").textContent = w || "未配置";
+
+  const qCount = ["claudeDomain", "antigravityDomain", "codexDomain"].filter((id) => $(id).value.trim()).length;
+  $("hudQuota").classList.toggle("on", qCount > 0);
+  $("hudQuotaVal").textContent = qCount + " / 3 已配置";
+
+  const h = $("hostIp").value.trim();
+  $("hudHost").classList.toggle("on", !!h);
+  $("hudHostVal").textContent = h ? "已启用" : "未配置";
+
+  const wake = $("wakeEnabled").checked;
+  $("hudVoice").classList.toggle("on", wake);
+  $("hudVoiceVal").textContent = wake ? "唤醒已开启" : "唤醒已关闭";
+
+  if (lastSnapshot) {
+    const dirty = JSON.stringify(currentBody()) !== JSON.stringify(lastSnapshot);
+    $("saveDock").classList.toggle("dirty", dirty);
+    $("dockText").textContent = dirty ? "有未保存的更改" : "配置已与设备同步";
+    $("resetBtn").hidden = !dirty;
+  }
+}
+
+FIELDS.forEach((id) => $(id).addEventListener("input", updateHud));
+$("wakeEnabled").addEventListener("change", updateHud);
+
+function resetForm() {
+  if (!lastSnapshot) return;
+  FIELDS.forEach((id) => { $(id).value = lastSnapshot[id] || ""; });
+  $("wakeEnabled").checked = !!lastSnapshot.wakeEnabled;
+  updateHud();
+  toast("已恢复上次保存的配置");
 }
 
 async function login(ev) {
@@ -740,7 +1245,7 @@ async function login(ev) {
   const key = $("secretKey").value.trim();
   if (!key) { toast("请输入访问秘钥", "err"); $("secretKey").focus(); return; }
   const btn = $("loginBtn");
-  busy(btn, true, "登录中");
+  busy(btn, true, "连接中");
   try {
     const r = await fetch("/api/login", {
       method: "POST",
@@ -758,12 +1263,13 @@ async function login(ev) {
   } catch (e) {
     toast("网络错误，请检查设备连接", "err");
   } finally {
-    busy(btn, false, "登录");
+    busy(btn, false, "连接控制台");
   }
 }
 
 function logout() {
   SECRET = "";
+  lastSnapshot = null;
   sessionClear();
   $("secretKey").value = "";
   showLogin();
@@ -779,15 +1285,13 @@ async function loadConfig() {
   const s = await r.json();
   FIELDS.forEach((id) => { $(id).value = s[id] || ""; });
   $("wakeEnabled").checked = s.wakeEnabled !== false;
+  lastSnapshot = currentBody();
+  updateHud();
 }
 
 async function saveSettings() {
   const btn = $("saveBtn");
-  const body = { wakeEnabled: $("wakeEnabled").checked };
-  FIELDS.forEach((id) => {
-    const v = $(id).value;
-    body[id] = TRIM_EXEMPT.includes(id) ? v : v.trim();
-  });
+  const body = currentBody();
   busy(btn, true, "保存中");
   try {
     const r = await fetch("/api/config", {
@@ -798,14 +1302,26 @@ async function saveSettings() {
     const result = await r.json().catch(() => ({ ok: false }));
     if (r.status === 401) { toast("登录已失效，请重新登录", "err"); logout(); return; }
     const done = r.ok && result.ok;
-    if (done) sessionWrite(SECRET);  // 有操作就顺延有效期
-    toast(done ? "保存成功" : "保存失败", done ? "ok" : "err");
+    if (done) {
+      sessionWrite(SECRET);
+      lastSnapshot = body;
+      updateHud();
+    }
+    toast(done ? "保存成功，设备已生效" : "保存失败", done ? "ok" : "err");
   } catch (e) {
     toast("网络错误，保存未完成", "err");
   } finally {
-    busy(btn, false, "保存设置");
+    busy(btn, false, "保存并应用");
   }
 }
+
+/* Ctrl+S / Cmd+S 快捷保存 */
+window.addEventListener("keydown", (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s" && !$("settingsPage").hidden) {
+    e.preventDefault();
+    saveSettings();
+  }
+});
 
 /* 开屏：有未过期的本地会话就直接进设置页 */
 (async function boot() {
@@ -814,16 +1330,16 @@ async function saveSettings() {
   SECRET = saved;
   try {
     await loadConfig();
-    sessionWrite(saved);  // 滑动续期
+    sessionWrite(saved);
     showSettings();
   } catch (e) {
     SECRET = "";
     if (e.status === 401) {
-      sessionClear();  // 设备上的秘钥已被改掉
+      sessionClear();
       showLogin();
       toast("登录已失效，请重新登录", "err");
     } else {
-      showLogin();  // 只是连不上，会话留着，下次刷新再试
+      showLogin();
       toast("设备连接失败，请重试", "err");
     }
   }

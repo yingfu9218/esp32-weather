@@ -145,31 +145,13 @@ static void refresh_cb(lv_event_t *e) {
     ui_antigravity_active_notify(true);
 }
 
-static void draw_header_logo(lv_obj_t *s, int x, int y) {
-    ui_panel(s, x, y, 34, 34, 9, lv_color_hex(0x0B2342), lv_color_hex(0x38BDF8), 1);
-    lv_obj_t *arc = lv_arc_create(s);
-    lv_obj_remove_style_all(arc);
-    lv_obj_set_pos(arc, x + 4, y + 4);
-    lv_obj_set_size(arc, 26, 26);
-    lv_arc_set_bg_angles(arc, 0, 360);
-    lv_arc_set_angles(arc, 210, 120);
-    lv_obj_set_style_arc_width(arc, 2, LV_PART_MAIN);
-    lv_obj_set_style_arc_color(arc, lv_color_hex(0x1D3D5D), LV_PART_MAIN);
-    lv_obj_set_style_arc_opa(arc, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_arc_width(arc, 2, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_color(arc, lv_color_hex(0x38BDF8), LV_PART_INDICATOR);
-    lv_obj_set_style_arc_opa(arc, LV_OPA_COVER, LV_PART_INDICATOR);
-    lv_obj_remove_flag(arc, LV_OBJ_FLAG_CLICKABLE);
-    ui_label(s, "A", x, y + 7, 34, &font_ui_16_700, lv_color_hex(0x70E6FF), LV_TEXT_ALIGN_CENTER);
-}
-
 lv_obj_t *ui_page15_antigravity_create(void) {
     lv_obj_t *s = lv_obj_create(NULL);
     ui_screen_base(s);
 
     // 顶栏（与 Claude / Codex 消耗页风格统一）
     ui_img_size(s, &icon_back, 12, 8, 38, 40);
-    draw_header_logo(s, 56, 11);
+    ui_img(s, &icon_antigravity_logo, 56, 11);
     ui_label(s, "Antigravity 消耗", 98, 18, 214, &font_ui_18_700, C_TXT, LV_TEXT_ALIGN_LEFT);
     l_upd = ui_label(s, "", 316, 24, 108, &font_ui_12_600, C_TXT2, LV_TEXT_ALIGN_RIGHT);
     ui_img_size(s, &icon_refresh, 434, 12, 30, 30);
