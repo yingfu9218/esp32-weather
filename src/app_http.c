@@ -120,11 +120,11 @@ esp_err_t app_http_fetch(const char *url, bool method_post,
                              out, out_cap, out_len, NULL);
 }
 
-esp_err_t app_http_fetch_ex(const char *url, bool method_post,
+static esp_err_t fetch_ex(const char *url, bool method_post,
                             const char *header_name, const char *header_value,
                             const char *body,
                             char *out, size_t out_cap, size_t *out_len,
-                            int *status_out)
+                            int *status_out, bool disable_redirect)
 {
     if (status_out) *status_out = 0;
     if (!url || !out || out_cap == 0) return ESP_ERR_INVALID_ARG;
@@ -143,6 +143,7 @@ esp_err_t app_http_fetch_ex(const char *url, bool method_post,
         .event_handler = on_event,
         .user_data = &acc,
         .timeout_ms = 10000,
+        .disable_auto_redirect = disable_redirect,
         .crt_bundle_attach = esp_crt_bundle_attach,
         .buffer_size = 2048,       // rx：部分服务响应头很长（如 CSP）
         .buffer_size_tx = 1024,    // tx：默认 512 装不下 ~350 字符的 Bearer token
@@ -190,4 +191,21 @@ esp_err_t app_http_fetch_ex(const char *url, bool method_post,
     if (out_len) *out_len = acc.len;
     xSemaphoreGive(s_http_lock);
     return ESP_OK;
+}
+
+esp_err_t app_http_fetch_ex(const char *url, bool method_post,
+                            const char *header_name, const char *header_value,
+                            const char *body, char *out, size_t out_cap, size_t *out_len,
+                            int *status_out)
+{
+    return fetch_ex(url, method_post, header_name, header_value, body,
+                    out, out_cap, out_len, status_out, false);
+}
+
+esp_err_t app_http_fetch_device(const char *url, const char *token,
+                               char *out, size_t out_cap, size_t *out_len, int *status_out)
+{
+    if (!token || !*token) return ESP_ERR_INVALID_ARG;
+    return fetch_ex(url, false, "X-Device-Auth", token, NULL,
+                    out, out_cap, out_len, status_out, true);
 }

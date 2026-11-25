@@ -11,6 +11,7 @@
 #include "app_weather.h"
 #include "app_wifi.h"
 #include "app_xiaozhi.h"
+#include "app_lightbox.h"
 #include "esp_err.h"
 #include "esp_log.h"
 #include "esp_pm.h"
@@ -199,6 +200,7 @@ static void enter_low_power(void)
 
     app_xiaozhi_wake_pause();       /* 1. 停唤醒词（wake_task 异步释放 mic+模型，零竞态）*/
     app_xiaozhi_set_suspended(true);/* 2. 断开小智 ws——息屏后最大的 RF 耗电项（5s 心跳）*/
+    app_lightbox_set_suspended(true);
     app_time_set_paused(true);      /* 3. 停 1Hz 时钟刷新（屏黑着没人看）*/
     app_wifi_set_powersave(true);   /* 4. PS_MAX_MODEM（ws 已断，无入站时延要求）*/
     app_aht20_set_paused(true);     /* 5. 停温湿度采样 */
@@ -235,6 +237,7 @@ static void exit_low_power(void)
     app_weather_set_paused(false);   /* 5. 恢复天气（内部 notify 立即重抓）*/
     app_xiaozhi_set_suspended(false);/* 6. 重连小智 ws（直连端点，亚秒~3s 恢复）*/
     app_xiaozhi_wake_resume();       /* 7. 恢复唤醒词（wake_task 内部再晚 500ms 建模型）*/
+    app_lightbox_set_suspended(false);
 }
 
 static void powersave_task(void *arg)

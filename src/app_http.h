@@ -20,4 +20,8 @@ esp_err_t app_http_fetch_ex(const char *url, bool method_post,
                             char *out, size_t out_cap, size_t *out_len,
                             int *status_out);
 
+// 设备鉴权 GET，禁止跨地址跳转携带凭据。
+esp_err_t app_http_fetch_device(const char *url, const char *token,
+                               char *out, size_t out_cap, size_t *out_len, int *status_out);
+
 #endif

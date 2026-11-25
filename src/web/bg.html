@@ -118,6 +118,7 @@ body {
 }
 
 .shell[hidden] { display: none; }
+#lightboxBind[hidden] { display: none; }
 
 .center {
   min-height: 100%;
@@ -1086,6 +1087,28 @@ input:focus {
         </div>
       </div>
     </section>
+
+    <section class="card group span-2" style="--accent: var(--emerald);">
+      <header>
+        <div class="grow">
+          <h2>LightBox</h2>
+          <p id="lightboxStatus" role="status">读取设备状态中</p>
+        </div>
+        <a class="btn ghost" id="lightboxBind" target="_blank" rel="noopener noreferrer" hidden>绑定设备</a>
+      </header>
+      <form id="lightboxForm" class="subgrid">
+        <label class="field">
+          <span class="lbl">服务器地址</span>
+          <span class="ctl"><input type="url" id="lightboxBase" maxlength="255" required /></span>
+        </label>
+        <label class="switch-row">
+          <span class="grow lbl">启用 LightBox</span>
+          <input type="checkbox" id="lightboxEnabled" />
+          <span class="track"></span>
+        </label>
+        <button class="btn primary" id="lightboxSave" type="submit" disabled>保存 LightBox 设置</button>
+      </form>
+    </section>
   </div>
 </main>
 
@@ -1120,6 +1143,7 @@ const SESSION_TTL = 7 * 24 * 60 * 60 * 1000;
 let SECRET = "";
 let toastTimer = 0;
 let lastSnapshot = null;
+let lightboxSaving = false;
 
 const $ = (id) => document.getElementById(id);
 
@@ -1275,6 +1299,70 @@ function logout() {
   showLogin();
 }
 
+const LIGHTBOX_STATES = {
+  disabled: "已关闭",
+  suspended: "节能模式，已暂停连接",
+  waiting_wifi: "等待 Wi-Fi",
+  connecting: "正在建立连接",
+  unbound: "等待账号绑定",
+  bootstrap_error: "注册失败，设备将重试",
+  retrying: "连接中断，设备将重试",
+  online: "已在线",
+};
+
+async function loadLightbox(updateForm = false) {
+  const key = SECRET;
+  if (!key || (!updateForm && $("settingsPage").hidden)) return;
+  try {
+    const r = await fetch("/api/lightbox", { headers: { "X-Web-Key": key }, cache: "no-store" });
+    if (!r.ok) throw new Error("LightBox " + r.status);
+    const settings = await r.json();
+    if (key !== SECRET) return;
+    if (updateForm || ($("lightboxSave").disabled && !lightboxSaving)) {
+      $("lightboxBase").value = settings.baseUrl;
+      $("lightboxEnabled").checked = settings.enabled;
+      if (!lightboxSaving) $("lightboxSave").disabled = false;
+    }
+    $("lightboxStatus").textContent = LIGHTBOX_STATES[settings.state] + " · " + settings.mac;
+    const bind = $("lightboxBind");
+    bind.hidden = !settings.bindUrl?.startsWith("https://");
+    if (bind.hidden) bind.removeAttribute("href");
+    else bind.href = settings.bindUrl;
+  } catch {
+    if (key === SECRET) $("lightboxStatus").textContent = "无法读取设备状态";
+  }
+}
+
+$("lightboxForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = $("lightboxSave");
+  const key = SECRET;
+  lightboxSaving = true;
+  button.disabled = true;
+  try {
+    const r = await fetch("/api/lightbox", {
+      method: "POST",
+      headers: { "content-type": "application/json", "X-Web-Key": key },
+      body: JSON.stringify({
+        enabled: $("lightboxEnabled").checked,
+        baseUrl: $("lightboxBase").value.trim(),
+      })
+    });
+    if (key !== SECRET) return;
+    if (r.status === 401) { logout(); return; }
+    if (r.status === 400) { toast("请输入 HTTPS 服务器地址，例如 https://cloud.lighttools.net", "err"); return; }
+    if (!r.ok) throw new Error("LightBox " + r.status);
+    await loadLightbox(true);
+    toast("LightBox 设置已保存", "ok");
+  } catch {
+    if (key === SECRET) toast("LightBox 设置保存失败", "err");
+  } finally {
+    lightboxSaving = false;
+    button.disabled = false;
+  }
+});
+setInterval(() => loadLightbox(), 5000);
+
 async function loadConfig() {
   const r = await fetch("/api/config", { headers: { "X-Web-Key": SECRET } });
   if (!r.ok) {
@@ -1287,6 +1375,7 @@ async function loadConfig() {
   $("wakeEnabled").checked = s.wakeEnabled !== false;
   lastSnapshot = currentBody();
   updateHud();
+  void loadLightbox(true);
 }
 
 async function saveSettings() {

@@ -8,6 +8,7 @@
 #include "app_powersave.h"
 #include "app_wifi.h"
 #include "app_httpd.h"
+#include "app_lightbox.h"
 #include "app_time.h"
 #include "app_volume.h"
 #include "app_weather.h"
@@ -66,6 +67,10 @@ void app_main(void)
     esp_err_t wifi_ret = app_wifi_init();
     if (wifi_ret != ESP_OK) {
         ESP_LOGE(TAG, "WiFi init failed: %s", esp_err_to_name(wifi_ret));
+    }
+    esp_err_t lightbox_ret = app_lightbox_init();
+    if (lightbox_ret != ESP_OK) {
+        ESP_LOGE(TAG, "LightBox init failed: %s", esp_err_to_name(lightbox_ret));
     }
     esp_err_t audio_ret = bsp_audio_init();
     if (audio_ret != ESP_OK) {

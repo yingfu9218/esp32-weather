@@ -29,6 +29,9 @@ idf_component_register(
         "app_time.c"
         "app_volume.c"
         "app_http.c"
+        "app_lightbox.c"
+        "app_lightbox_home.c"
+        "app_lightbox_lua.c"
         "app_weather.c"
         "app_claude.c"
         "app_claude_stats.c"
@@ -59,9 +62,12 @@ idf_component_register(
         esp_wifi
         esp_http_server
         esp_http_client
+        http_parser
         esp_rom
         esp-tls
         mbedtls
+        mqtt
+        lightbox_lua
         json
         nvs_flash
         esp_websocket_client

@@ -42,6 +42,8 @@ require("xiaozhi_robot_avatar" in assets_h, "robot avatar asset declaration is m
 require("static_page_12_xiaozhi_ai" not in page_src, "page 12 must not use the static screenshot as UI")
 require("ui_battery_attach" in ui_c, "shared battery attachment is missing from UI setup")
 require("小智AI" in menu_src, "menu entry label for XiaoZhi AI is missing")
-require("(intptr_t)12" in menu_src, "menu entry does not navigate to page 12")
+require(re.search(r"menu_entry\([^;]+,\s*12\s*\);", menu_src) and
+        "ui_nav_to_async((int)(intptr_t)lv_event_get_user_data(e))" in menu_src,
+        "menu entry does not navigate to page 12")
 
 print("PASS: page 12 XiaoZhi AI source checks")

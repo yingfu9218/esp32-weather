@@ -2,6 +2,8 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include "bsp_backlight.h"
 #include "bsp_display.h"
@@ -40,6 +42,9 @@ static esp_lcd_panel_handle_t s_panel;
 static esp_lcd_panel_io_handle_t s_panel_io;
 static SemaphoreHandle_t s_lvgl_mutex;
 static TaskHandle_t s_lvgl_task;
+static uint8_t *s_snapshot;
+static bool s_snapshot_valid;
+static uint16_t s_snapshot_screen;
 static volatile bool s_suspended;   /* 息屏低功耗：lvgl_task 据此降频空转 */
 
 void lvgl_port_lock(void)
@@ -101,8 +106,56 @@ static bool flush_ready_cb(esp_lcd_panel_io_handle_t panel_io,
     return false;
 }
 
+void lvgl_port_snapshot_enable(bool enable)
+{
+    lvgl_port_lock();
+    if (enable && !s_snapshot) {
+        s_snapshot = heap_caps_calloc(1, LVGL_SNAPSHOT_SIZE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (s_snapshot) lv_obj_invalidate(lv_screen_active());
+    } else if (!enable) {
+        free(s_snapshot);
+        s_snapshot = NULL;
+        s_snapshot_valid = false;
+    }
+    lvgl_port_unlock();
+}
+
+bool lvgl_port_snapshot_copy(uint8_t *out, uint16_t *screen_id)
+{
+    lvgl_port_lock();
+    bool ready = s_snapshot_valid && !s_suspended;
+    if (ready) {
+        memcpy(out, s_snapshot, LVGL_SNAPSHOT_SIZE);
+        *screen_id = s_snapshot_screen;
+    }
+    lvgl_port_unlock();
+    return ready;
+}
+
+static void capture_area(lv_display_t *disp, const lv_area_t *area, const uint16_t *px)
+{
+    if (!s_snapshot) return;
+    uint32_t stride = lv_draw_buf_width_to_stride(lv_area_get_width(area), LV_COLOR_FORMAT_RGB565) / 2;
+    for (int y = area->y1; y <= area->y2; y++, px += stride) {
+        uint8_t *row = s_snapshot + y * LVGL_SNAPSHOT_STRIDE;
+        for (int x = area->x1; x <= area->x2; x++) {
+            uint16_t rgb = px[x - area->x1];
+            unsigned luma = 3 * ((rgb >> 11) & 31) + 3 * ((rgb >> 5) & 63) + (rgb & 31);
+            uint8_t mask = 0x80 >> (x & 7);
+            if (luma > 155) row[x / 8] |= mask;
+            else row[x / 8] &= ~mask;
+        }
+    }
+    if (lv_display_flush_is_last(disp)) {
+        int page = ui_active_page();
+        s_snapshot_screen = page == 19 ? 8 : page == 2 ? 14 : 0;
+        s_snapshot_valid = true;
+    }
+}
+
 static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map)
 {
+    capture_area(disp, area, (const uint16_t *)px_map);
     lv_draw_sw_rgb565_swap(px_map, lv_area_get_size(area));
 
     esp_err_t ret = esp_lcd_panel_draw_bitmap(s_panel,

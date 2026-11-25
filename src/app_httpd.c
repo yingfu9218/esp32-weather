@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "app_config.h"
+#include "app_lightbox.h"
 #include "app_xiaozhi.h"
 #include "cJSON.h"
 #include "esp_check.h"
@@ -145,6 +146,54 @@ static esp_err_t config_post(httpd_req_t *req)
     return ESP_OK;
 }
 
+static esp_err_t lightbox_get(httpd_req_t *req)
+{
+    if (!check_header_key(req)) {
+        httpd_resp_set_status(req, "401 Unauthorized");
+        return httpd_resp_sendstr(req, "{}");
+    }
+    app_lightbox_status_t status;
+    if (app_lightbox_get_status(&status) != ESP_OK) {
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "LightBox unavailable");
+    }
+    cJSON *obj = cJSON_CreateObject();
+    if (!obj) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, NULL);
+    cJSON_AddBoolToObject(obj, "enabled", status.enabled);
+    cJSON_AddStringToObject(obj, "baseUrl", status.base_url);
+    cJSON_AddStringToObject(obj, "state", status.state);
+    cJSON_AddStringToObject(obj, "mac", status.mac);
+    cJSON_AddStringToObject(obj, "bindUrl", status.bind_url);
+    char *body = cJSON_PrintUnformatted(obj);
+    cJSON_Delete(obj);
+    if (!body) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, NULL);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    esp_err_t err = httpd_resp_sendstr(req, body);
+    cJSON_free(body);
+    return err;
+}
+
+static esp_err_t lightbox_post(httpd_req_t *req)
+{
+    if (!check_header_key(req)) {
+        httpd_resp_set_status(req, "401 Unauthorized");
+        return httpd_resp_sendstr(req, "{}");
+    }
+    char body[LIGHTBOX_URL_SIZE + 64];
+    if (read_body(req, body, sizeof(body)) != ESP_OK) {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "bad body");
+    }
+    cJSON *obj = cJSON_ParseWithOpts(body, NULL, true);
+    const cJSON *enabled = cJSON_GetObjectItemCaseSensitive(obj, "enabled");
+    const char *base_url = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(obj, "baseUrl"));
+    esp_err_t err = cJSON_IsBool(enabled) ? app_lightbox_configure(cJSON_IsTrue(enabled), base_url) : ESP_ERR_INVALID_ARG;
+    cJSON_Delete(obj);
+    if (err == ESP_ERR_INVALID_ARG) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "invalid settings");
+    if (err != ESP_OK) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, esp_err_to_name(err));
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_sendstr(req, "{\"ok\":true}");
+}
+
 esp_err_t app_httpd_start(void)
 {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
@@ -160,6 +209,8 @@ esp_err_t app_httpd_start(void)
         { .uri = "/api/login",   .method = HTTP_POST, .handler = login_post },
         { .uri = "/api/config",  .method = HTTP_GET,  .handler = config_get },
         { .uri = "/api/config",  .method = HTTP_POST, .handler = config_post },
+        { .uri = "/api/lightbox", .method = HTTP_GET,  .handler = lightbox_get },
+        { .uri = "/api/lightbox", .method = HTTP_POST, .handler = lightbox_post },
     };
     for (size_t i = 0; i < sizeof(routes) / sizeof(routes[0]); i++) {
         httpd_register_uri_handler(server, &routes[i]);

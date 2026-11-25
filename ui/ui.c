@@ -20,9 +20,13 @@
 #include "pages/ui_page9_host.h"
 #include "ui_battery.h"
 
-static lv_obj_t *s_screen[19];
-static const int s_parent[19] = {
-    0, 0, 1, 1, 1, 1, 5, 6, 5, 1, 5, 5, 1, 5, 5, 1, 0, 0, 1
+#ifdef ESP_PLATFORM
+#include "app_lightbox_lua.h"
+#endif
+
+static lv_obj_t *s_screen[20];
+static const int s_parent[20] = {
+    0, 0, 1, 1, 1, 1, 5, 6, 5, 1, 5, 5, 1, 5, 5, 1, 0, 0, 1, 1
 };
 
 static void (*s_claude_active_cb)(bool active);
@@ -121,8 +125,21 @@ lv_obj_t *ui_screen_get(int page) {
         s_screen[18] = ui_page18_codex_create();
         ui_battery_attach(s_screen[18]);
     }
-    if (page < 1 || page > 18 || !s_screen[page]) return s_screen[1];
+#ifdef ESP_PLATFORM
+    if (page == 19 && !s_screen[19]) {
+        s_screen[19] = lightbox_lua_screen_create();
+    }
+#endif
+    if (page < 1 || page > 19 || !s_screen[page]) return s_screen[1];
     return s_screen[page];
+}
+
+int ui_active_page(void) {
+    lv_obj_t *active = lv_screen_active();
+    for (int page = 1; page < (int)(sizeof(s_screen) / sizeof(s_screen[0])); page++) {
+        if (s_screen[page] && s_screen[page] == active) return page;
+    }
+    return 0;
 }
 
 void ui_nav_to(int page) {
