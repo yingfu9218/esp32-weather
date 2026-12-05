@@ -30,6 +30,8 @@
 #define K_XZ_WAKE "xz_wake_en"
 #define K_PS_BAT "ps_bat"
 #define K_PS_MIN "ps_min"
+#define K_SCH_EN "sch_off_en"
+#define K_SCH_HM "sch_off_hm"
 #define CFG_MAX_OBSERVERS 8
 
 static const char *TAG = "app_config";
@@ -293,6 +295,45 @@ esp_err_t app_config_save_wake_enabled(int enabled)
     nvs_close(h);
     if (err == ESP_OK) ESP_LOGI(TAG, "saved wake word enabled=%d", enabled ? 1 : 0);
     else ESP_LOGW(TAG, "save wake enabled failed: %s", esp_err_to_name(err));
+    return err;
+}
+
+esp_err_t app_config_load_sched_off(int *enabled, int *hour, int *minute)
+{
+    ESP_RETURN_ON_ERROR(ensure_nvs(), TAG, "nvs");
+    nvs_handle_t h = 0;
+    esp_err_t err = nvs_open(CFG_NS, NVS_READONLY, &h);
+    if (err == ESP_ERR_NVS_NOT_FOUND) return ESP_OK;
+    if (err != ESP_OK) return err;
+
+    int32_t v = 0;
+    if (enabled && nvs_get_i32(h, K_SCH_EN, &v) == ESP_OK) {
+        *enabled = v ? 1 : 0;
+    }
+    if (nvs_get_i32(h, K_SCH_HM, &v) == ESP_OK && v >= 0 && v < 24 * 60) {
+        if (hour) *hour = (int)(v / 60);
+        if (minute) *minute = (int)(v % 60);
+    }
+    nvs_close(h);
+    return ESP_OK;
+}
+
+esp_err_t app_config_save_sched_off(int enabled, int hour, int minute)
+{
+    if (hour < 0 || hour > 23) hour = 23;
+    if (minute < 0 || minute > 59) minute = 0;
+    ESP_RETURN_ON_ERROR(ensure_nvs(), TAG, "nvs");
+    nvs_handle_t h = 0;
+    ESP_RETURN_ON_ERROR(nvs_open(CFG_NS, NVS_READWRITE, &h), TAG, "open");
+    esp_err_t err = nvs_set_i32(h, K_SCH_EN, enabled ? 1 : 0);
+    if (err == ESP_OK) err = nvs_set_i32(h, K_SCH_HM, hour * 60 + minute);
+    if (err == ESP_OK) err = nvs_commit(h);
+    nvs_close(h);
+    if (err == ESP_OK) {
+        ESP_LOGI(TAG, "saved sched_off: en=%d time=%02d:%02d", enabled ? 1 : 0, hour, minute);
+    } else {
+        ESP_LOGW(TAG, "save sched_off failed: %s", esp_err_to_name(err));
+    }
     return err;
 }
 

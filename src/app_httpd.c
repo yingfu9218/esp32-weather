@@ -1,8 +1,10 @@
 #include "app_httpd.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "app_config.h"
+#include "app_powersave.h"
 #include "app_xiaozhi.h"
 #include "cJSON.h"
 #include "esp_check.h"
@@ -14,7 +16,7 @@ static const char *TAG = "app_httpd";
 extern const char bg_html_start[] asm("_binary_bg_html_start");
 extern const char bg_html_end[]   asm("_binary_bg_html_end");
 
-#define BODY_MAX 1024
+#define BODY_MAX 1536
 
 static esp_err_t read_body(httpd_req_t *req, char *buf, size_t cap)
 {
@@ -91,6 +93,12 @@ static esp_err_t config_get(httpd_req_t *req)
     cJSON_AddStringToObject(o, "hostIp", cfg.host_ip);
     cJSON_AddStringToObject(o, "xiaozhiOtaUrl", cfg.xiaozhi_ota_url);
     cJSON_AddBoolToObject(o, "wakeEnabled", app_xiaozhi_wake_get_enabled());
+    int sch_en = 0, sch_h = 23, sch_m = 0;
+    app_powersave_get_sched_off(&sch_en, &sch_h, &sch_m);
+    char sch_time[8];
+    snprintf(sch_time, sizeof(sch_time), "%02d:%02d", sch_h, sch_m);
+    cJSON_AddBoolToObject(o, "schedOffEnabled", sch_en != 0);
+    cJSON_AddStringToObject(o, "schedOffTime", sch_time);
     char *txt = cJSON_PrintUnformatted(o);
     httpd_resp_set_type(req, "application/json");
     httpd_resp_sendstr(req, txt);
@@ -113,7 +121,7 @@ static void copy_json_str(const cJSON *root, const char *name, char *dst, size_t
 static esp_err_t config_post(httpd_req_t *req)
 {
     if (!check_header_key(req)) { httpd_resp_set_status(req, "401 Unauthorized"); httpd_resp_sendstr(req, "{\"ok\":false}"); return ESP_OK; }
-    char body[BODY_MAX];
+    static char body[BODY_MAX];
     if (read_body(req, body, sizeof(body)) != ESP_OK) { httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "bad body"); return ESP_OK; }
     cJSON *root = cJSON_Parse(body);
     if (!root) { httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "bad json"); return ESP_OK; }
@@ -132,12 +140,32 @@ static esp_err_t config_post(httpd_req_t *req)
     const cJSON *we = cJSON_GetObjectItem(root, "wakeEnabled");
     bool wake_set = we && cJSON_IsBool(we);
     bool wake_en = wake_set && cJSON_IsTrue(we);
+    const cJSON *se = cJSON_GetObjectItem(root, "schedOffEnabled");
+    const cJSON *st = cJSON_GetObjectItem(root, "schedOffTime");
+    bool sched_set = (se && cJSON_IsBool(se)) || (st && cJSON_IsString(st));
+    int sch_en = 0, sch_h = 23, sch_m = 0;
+    if (sched_set) {
+        app_powersave_get_sched_off(&sch_en, &sch_h, &sch_m);
+        if (se && cJSON_IsBool(se)) sch_en = cJSON_IsTrue(se) ? 1 : 0;
+        if (st && cJSON_IsString(st) && st->valuestring) {
+            int hh = -1, mm = -1;
+            if (sscanf(st->valuestring, "%d:%d", &hh, &mm) == 2 &&
+                hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+                sch_h = hh;
+                sch_m = mm;
+            }
+        }
+    }
     cJSON_Delete(root);
 
     esp_err_t err = app_config_save(&cfg);
     if (err == ESP_OK && wake_set) {
         err = app_config_save_wake_enabled(wake_en);
         if (err == ESP_OK) app_xiaozhi_wake_set_enabled(wake_en);
+    }
+    if (err == ESP_OK && sched_set) {
+        err = app_config_save_sched_off(sch_en, sch_h, sch_m);
+        if (err == ESP_OK) app_powersave_set_sched_off(sch_en, sch_h, sch_m);
     }
     ESP_LOGI(TAG, "POST /api/config -> %s", err == ESP_OK ? "ok" : esp_err_to_name(err));
     httpd_resp_set_type(req, "application/json");

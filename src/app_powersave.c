@@ -2,6 +2,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <time.h>
 
 #include "app_aht20.h"
 #include "app_battery.h"
@@ -27,6 +28,9 @@ static const char *TAG = "app_powersave";
 #define PS_DEFAULT_EN     0
 #define PS_DEFAULT_BAT    1
 #define PS_DEFAULT_MIN    10
+#define PS_DEFAULT_SCH_EN 0
+#define PS_DEFAULT_SCH_H  23
+#define PS_DEFAULT_SCH_M  0
 #define PS_POLL_MS        1000
 #define PS_POLL_SLEEP_MS  3000   /* 睡眠态降频轮询：状态变化都有 notify 叫醒，轮询只兜底 USB 插拔检测 */
 #define PS_TASK_STACK     8192   /* enter/exit_low_power 调多个服务+LVGL 接口，留足栈；放 PSRAM 不占内部 RAM */
@@ -39,6 +43,10 @@ static volatile bool s_sleeping;         /* 是否已进入低功耗（息屏+�
 static int s_enabled = PS_DEFAULT_EN;
 static int s_battery_only = PS_DEFAULT_BAT;
 static int s_minutes = PS_DEFAULT_MIN;
+static int s_sched_enabled = PS_DEFAULT_SCH_EN;
+static int s_sched_hour = PS_DEFAULT_SCH_H;
+static int s_sched_min = PS_DEFAULT_SCH_M;
+static int s_sched_last_day = -1;       /* 上次定时息屏检查命中的日期 key，防同一天重复触发 */
 static uint32_t s_last_activity_ms;
 static bool s_initialized;
 
@@ -153,6 +161,31 @@ void app_powersave_notify_activity(void)
     ESP_LOGI(TAG, "activity reset @%us", (unsigned)(t / 1000));
 }
 
+void app_powersave_get_sched_off(int *enabled, int *hour, int *minute)
+{
+    if (s_lock) xSemaphoreTake(s_lock, portMAX_DELAY);
+    if (enabled) *enabled = s_sched_enabled;
+    if (hour) *hour = s_sched_hour;
+    if (minute) *minute = s_sched_min;
+    if (s_lock) xSemaphoreGive(s_lock);
+}
+
+void app_powersave_set_sched_off(int enabled, int hour, int minute)
+{
+    int en = enabled ? 1 : 0;
+    if (hour < 0 || hour > 23) hour = PS_DEFAULT_SCH_H;
+    if (minute < 0 || minute > 59) minute = PS_DEFAULT_SCH_M;
+    if (s_lock) xSemaphoreTake(s_lock, portMAX_DELAY);
+    bool changed = (en != s_sched_enabled) || (hour != s_sched_hour) || (minute != s_sched_min);
+    s_sched_enabled = en;
+    s_sched_hour = hour;
+    s_sched_min = minute;
+    if (changed) s_sched_last_day = -1;  /* 仅在定时参数变化时重置当天触发记录 */
+    if (s_lock) xSemaphoreGive(s_lock);
+    if (s_task) xTaskNotifyGive(s_task);
+    ESP_LOGI(TAG, "sched_off updated: en=%d time=%02d:%02d", en, hour, minute);
+}
+
 /* 在 LVGL 线程把当前配置同步到 page14（开机用）。*/
 static void sync_ui(void *user_data)
 {
@@ -248,13 +281,39 @@ static void powersave_task(void *arg)
                                                           : PS_POLL_MS));
 
         int enabled, battery_only, minutes;
+        int sched_en, sched_h, sched_m;
         uint32_t last;
         if (s_lock) xSemaphoreTake(s_lock, portMAX_DELAY);
         enabled = s_enabled;
         battery_only = s_battery_only;
         minutes = s_minutes;
+        sched_en = s_sched_enabled;
+        sched_h = s_sched_hour;
+        sched_m = s_sched_min;
         last = s_last_activity_ms;
         if (s_lock) xSemaphoreGive(s_lock);
+
+        /* 每日定时息屏：独立于空闲节能与供电模式，到点仅触发一次。
+         * 若当时屏幕已处于息屏状态则不触发；后续手动按息屏键唤醒后当天也不再重复触发。*/
+        if (sched_en && app_time_is_synced()) {
+            time_t now = time(NULL);
+            struct tm tm;
+            localtime_r(&now, &tm);
+            int day_key = (tm.tm_year + 1900) * 1000 + tm.tm_yday;
+            if (tm.tm_hour == sched_h && tm.tm_min == sched_m && s_sched_last_day != day_key) {
+                s_sched_last_day = day_key;
+                if (app_brightness_screen_is_on()) {
+                    ESP_LOGI(TAG, "scheduled screen off triggered at %02d:%02d", sched_h, sched_m);
+                    app_brightness_screen_off();
+                    if (s_lock) xSemaphoreTake(s_lock, portMAX_DELAY);
+                    s_last_activity_ms = now_ms();
+                    if (s_lock) xSemaphoreGive(s_lock);
+                } else {
+                    ESP_LOGI(TAG, "scheduled screen off skipped at %02d:%02d (already off)",
+                             sched_h, sched_m);
+                }
+            }
+        }
 
         /* 仅在电池模式：USB 供电时不息屏。*/
         bool external = app_battery_on_external_power();
@@ -318,6 +377,12 @@ esp_err_t app_powersave_init(void)
     s_battery_only = PS_DEFAULT_BAT;
     s_minutes = PS_DEFAULT_MIN;
     app_config_load_powersave(&s_enabled, &s_battery_only, &s_minutes);
+
+    s_sched_enabled = PS_DEFAULT_SCH_EN;
+    s_sched_hour = PS_DEFAULT_SCH_H;
+    s_sched_min = PS_DEFAULT_SCH_M;
+    s_sched_last_day = -1;
+    app_config_load_sched_off(&s_sched_enabled, &s_sched_hour, &s_sched_min);
     s_last_activity_ms = now_ms();
 
     ui_register_powersave_cb(on_ui_change);
@@ -335,7 +400,8 @@ esp_err_t app_powersave_init(void)
     if (ret != pdPASS) return ESP_ERR_NO_MEM;
 
     s_initialized = true;
-    ESP_LOGI(TAG, "powersave init: en=%d bat=%d min=%d",
-             s_enabled, s_battery_only, s_minutes);
+    ESP_LOGI(TAG, "powersave init: en=%d bat=%d min=%d sched_off=%d(%02d:%02d)",
+             s_enabled, s_battery_only, s_minutes,
+             s_sched_enabled, s_sched_hour, s_sched_min);
     return ESP_OK;
 }

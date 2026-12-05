@@ -525,7 +525,7 @@ body {
 
 .ctl { position: relative; display: block; }
 
-input[type="text"], input[type="password"] {
+input[type="text"], input[type="password"], input[type="time"] {
   width: 100%;
   height: 44px;
   padding: 0 14px;
@@ -535,8 +535,14 @@ input[type="text"], input[type="password"] {
   color: var(--text);
   font-family: var(--mono);
   font-size: 13.5px;
+  color-scheme: dark;
   outline: none;
-  transition: border-color .18s, box-shadow .18s, background .18s;
+  transition: border-color .18s, box-shadow .18s, background .18s, opacity .18s;
+}
+
+input[disabled] {
+  opacity: .42;
+  cursor: not-allowed;
 }
 
 .ctl.has-eye input { padding-right: 44px; }
@@ -1086,6 +1092,41 @@ input:focus {
         </div>
       </div>
     </section>
+
+    <!-- 卡片 5：每日定时息屏（跨两列） -->
+    <section class="card group span-2 rise d4" style="--accent: var(--blue);">
+      <header>
+        <span class="ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+          </svg>
+        </span>
+        <div class="grow">
+          <h2>定时息屏</h2>
+          <p>每天到达设定时间自动关闭显示屏（与物理息屏键等效）</p>
+        </div>
+        <span class="tag" id="schedOffTag">DISABLED</span>
+      </header>
+
+      <div class="subgrid">
+        <div style="display:flex;align-items:center;">
+          <label class="switch-row" style="width:100%;">
+            <div class="grow">
+              <span class="lbl">开启每日定时息屏</span>
+              <span class="hint">若当时已息屏则不触发；每天仅触发一次，按键可随时唤醒</span>
+            </div>
+            <input type="checkbox" id="schedOffEnabled" />
+            <span class="track"></span>
+          </label>
+        </div>
+
+        <label class="field">
+          <span class="lbl-row"><span class="lbl">每日息屏时间</span><span class="opt">24H · 本地时间</span></span>
+          <span class="ctl"><input type="time" id="schedOffTime" value="23:00" /></span>
+          <span class="hint">依赖设备网络对时（NTP），到点自动息屏一次</span>
+        </label>
+      </div>
+    </section>
   </div>
 </main>
 
@@ -1196,7 +1237,11 @@ function busy(btn, on, label) {
 }
 
 function currentBody() {
-  const body = { wakeEnabled: $("wakeEnabled").checked };
+  const body = {
+    wakeEnabled: $("wakeEnabled").checked,
+    schedOffEnabled: $("schedOffEnabled").checked,
+    schedOffTime: $("schedOffTime").value || "23:00"
+  };
   FIELDS.forEach((id) => {
     const v = $(id).value;
     body[id] = TRIM_EXEMPT.includes(id) ? v : v.trim();
@@ -1221,6 +1266,11 @@ function updateHud() {
   $("hudVoice").classList.toggle("on", wake);
   $("hudVoiceVal").textContent = wake ? "唤醒已开启" : "唤醒已关闭";
 
+  const schEn = $("schedOffEnabled").checked;
+  const schTime = $("schedOffTime").value || "23:00";
+  $("schedOffTime").disabled = !schEn;
+  $("schedOffTag").textContent = schEn ? ("DAILY · " + schTime) : "DISABLED";
+
   if (lastSnapshot) {
     const dirty = JSON.stringify(currentBody()) !== JSON.stringify(lastSnapshot);
     $("saveDock").classList.toggle("dirty", dirty);
@@ -1231,11 +1281,15 @@ function updateHud() {
 
 FIELDS.forEach((id) => $(id).addEventListener("input", updateHud));
 $("wakeEnabled").addEventListener("change", updateHud);
+$("schedOffEnabled").addEventListener("change", updateHud);
+$("schedOffTime").addEventListener("input", updateHud);
 
 function resetForm() {
   if (!lastSnapshot) return;
   FIELDS.forEach((id) => { $(id).value = lastSnapshot[id] || ""; });
   $("wakeEnabled").checked = !!lastSnapshot.wakeEnabled;
+  $("schedOffEnabled").checked = !!lastSnapshot.schedOffEnabled;
+  $("schedOffTime").value = lastSnapshot.schedOffTime || "23:00";
   updateHud();
   toast("已恢复上次保存的配置");
 }
@@ -1285,6 +1339,8 @@ async function loadConfig() {
   const s = await r.json();
   FIELDS.forEach((id) => { $(id).value = s[id] || ""; });
   $("wakeEnabled").checked = s.wakeEnabled !== false;
+  $("schedOffEnabled").checked = !!s.schedOffEnabled;
+  $("schedOffTime").value = s.schedOffTime || "23:00";
   lastSnapshot = currentBody();
   updateHud();
 }

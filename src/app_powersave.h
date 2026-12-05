@@ -22,6 +22,11 @@ void app_powersave_notify_activity(void);
  * 亮屏 160MHz / 息屏 DFS 的原节能策略。线程安全。 */
 void app_powersave_set_audio_playback(int active);
 
+/* 每日定时息屏设置（Web 管理页读写，线程安全）。
+ * 到点时仅在屏幕亮着时触发一次息屏，已息屏则跳过；当天不重复触发。*/
+void app_powersave_get_sched_off(int *enabled, int *hour, int *minute);
+void app_powersave_set_sched_off(int enabled, int hour, int minute);
+
 #ifdef __cplusplus
 }
 #endif

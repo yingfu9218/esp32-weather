@@ -53,4 +53,9 @@ esp_err_t app_config_save_powersave(int enabled, int battery_only, int minutes);
 esp_err_t app_config_load_wake_enabled(int *enabled);
 esp_err_t app_config_save_wake_enabled(int enabled);
 
+// 每日定时息屏（独立保存，不触发观察者）。未存过时保持调用方默认值。
+// enabled 为 0/1；hour 范围 0-23，minute 范围 0-59。
+esp_err_t app_config_load_sched_off(int *enabled, int *hour, int *minute);
+esp_err_t app_config_save_sched_off(int enabled, int hour, int minute);
+
 #endif
